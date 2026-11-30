@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'ui-prototype/dist/**'
+      - 'ui-prototype/tools/test-muscle-records.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -30,11 +31,20 @@ jobs:
       - name: Check out project
         uses: actions/checkout@v6
       - name: Check JavaScript syntax
-        run: node --check ui-prototype/dist/app.js
+        run: |
+          node --check ui-prototype/dist/app.js
+          node --check ui-prototype/dist/muscles.js
+          node --check ui-prototype/dist/data/exercise-muscles.js
+          node --check ui-prototype/dist/data/muscle-map.js
+      - name: Check muscle recording rules
+        run: node --test ui-prototype/tools/test-muscle-records.mjs
       - name: Check publishable files
         run: |
           test -s ui-prototype/dist/index.html
           test -s ui-prototype/dist/app.css
+          test -s ui-prototype/dist/muscles.css
+          test -s ui-prototype/dist/licenses/musclemap-MIT.txt
+          test -s ui-prototype/dist/licenses/free-exercise-db-Unlicense.txt
           test -s ui-prototype/dist/assets/gym.png
           test -s ui-prototype/dist/assets/athlete.png
       - name: Configure Pages

@@ -65,7 +65,7 @@ try {
   await click('[data-tab="food"]');await click('[data-food-tab="shop"]');
   for(let n=0;n<3;n++){await click('[data-product="0"]');await click('[data-buy="0"]');await click('[data-food-tab="shop"]');}
   await click('[data-product="0"]');assert(await evaluate('document.querySelector("[data-buy]").disabled'),'Supplement purchase preserves minimum food budget');await click('[data-action="close"]');
-  await click('[data-tab="plan"]');await click('[data-day="0"]');await click('[data-plan-type="rest"]');await click('[data-action="save-plan"]');await click('[data-tab="home"]');await click('[data-action="rest"]');
+  await click('[data-tab="plan"]');await click('[data-day="0"]');await click('[data-plan-type="rest"]');await click('[data-action="save-plan"]');await click('[data-tab="home"]');await click('[data-action="rest"]');await click('[data-action="close"]');
   await click('[data-tab="plan"]');await click('[data-day="0"]');await click('[data-plan-type="train"]');await click('[data-action="save-plan"]');assert((await state()).week[0]==='rest','Completed day cannot be rewritten as an unperformed workout');
   await evaluate(`document.querySelector('[data-day="1"]').focus();document.querySelector('[data-day="1"]').click()`);
   assert(await evaluate('document.activeElement.dataset.day==="1"'),'Plan updates retain keyboard focus');

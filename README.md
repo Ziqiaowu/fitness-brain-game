@@ -8,6 +8,8 @@
 
 - 像素健身房首页与每日训练、恢复安排。
 - 按住与松手的短节奏练习，动作熟悉后可自动做组。
+- 动作详情与完成反馈展示人体前后视图，区分主练和辅助肌群。
+- 今日肌群按实际完成动作汇总组数；PR 与斜方肌代偿单独记录，次日可回顾上一天。
 - 每周训练计划编辑、分享码复制与导入。
 - 三餐选择、补剂营养标签、购买与背包食用。
 - 习惯成长、身体参数面板、可选 PR 与阶段报告版式。
@@ -51,3 +53,11 @@ tools/build_ui_html.py    独立 HTML 导出工具
 修改 `ui-prototype/dist/` 后提交并推送到 `main`，GitHub Actions 会自动更新 Pages。首次需要在 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。
 
 当前使用静态 HTML/CSS/JavaScript，素材路径均为相对路径，可以部署在 GitHub Pages 的仓库子路径中。
+
+## 动作数据与人体图
+
+首批接入徒手深蹲、坐姿器械推胸、宽握颈前高位下拉三项动作。主练与辅助分类来自 [free-exercise-db](https://github.com/yuhonas/free-exercise-db/tree/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5)，按 Unlicense 使用。人体 SVG 来自 [MuscleMap](https://github.com/Jsplice/MuscleMap/tree/170cfacda79376dd59ac0cf2f7dfab8ff9f4443a)，按 MIT 使用，© 2026 Jsplice / MuscleMap contributors。完整许可证与图形来源说明位于 `ui-prototype/dist/licenses/`。
+
+数据随网页打包，无需外部 API。中文标签、每动作 3 组 × 8 次、当天去重及统计方式由游戏定义；图形只表达目标区域，不代表真实肌肉激活比例或生长量。同一组涉及多个肌群，各肌群组数不能相加为训练总组数。恢复日不产生力量组数，PR 单独计次。
+
+已有存档会保留进度并升级记录：只转换当天已完成的动作，不根据旧的 PR 成就补造今日记录。保留最近 28 天的肌群记录，成长页可回顾最近一天。
