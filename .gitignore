@@ -1,0 +1,35 @@
+# Local credentials, editor state, and platform deployment metadata
+.env
+.env.*
+!.env.example
+.local-backups/
+.local-tools/
+**/.openai/
+**/.codex/
+**/.sites-runtime/
+**/.sites-checkout*/
+
+# Generated exports and review artifacts
+**/preview/
+node_modules/
+__pycache__/
+*.pyc
+*.tar
+*.tar.gz
+*.zip
+/移动端UI原型.html
+/首版策划方案.html
+/移动端网页Demo与AI美术调研.html
+/GitHub发布指南.html
+
+# Source documents stay in the local design workspace for the first public release.
+/首版策划方案.md
+/移动端网页Demo与AI美术调研.md
+/GitHub发布指南.md
+/art/
+/tools/build_plan_html.py
+
+# Operating-system files
+.DS_Store
+Thumbs.db
+desktop.ini

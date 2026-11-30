@@ -1,0 +1,48 @@
+name: Publish playable prototype
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ui-prototype/dist/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v6
+      - name: Check JavaScript syntax
+        run: node --check ui-prototype/dist/app.js
+      - name: Check publishable files
+        run: |
+          test -s ui-prototype/dist/index.html
+          test -s ui-prototype/dist/app.css
+          test -s ui-prototype/dist/assets/gym.png
+          test -s ui-prototype/dist/assets/athlete.png
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload game files
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ui-prototype/dist
+      - name: Publish game
+        id: deployment
+        uses: actions/deploy-pages@v4
