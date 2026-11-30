@@ -1,0 +1,101 @@
+// Plan editing uses drafts; only Save applies a draft to the active game.
+let pickerState = null;
+function resetPlanDraft() {
+  draftPlan = [...state.week];
+  draftExercisePlan = state.exercisePlan.map(ids => [...ids]);
+}
+function planIsDirty() {
+  return JSON.stringify([draftPlan,draftExercisePlan]) !== JSON.stringify([state.week,state.exercisePlan]);
+}
+function todayDraftDiffers() {
+  const day=dayIndex();
+  return draftPlan[day]!==state.week[day]||JSON.stringify(draftExercisePlan[day])!==JSON.stringify(state.exercisePlan[day]);
+}
+function keepTodayDraft() {
+  const day=dayIndex();
+  draftPlan[day]=state.week[day];
+  draftExercisePlan[day]=[...state.exercisePlan[day]];
+}
+function pendingPlanSheet(nextAction) {
+  openSheet('今天的安排还没保存', `<p>你改过今天的计划。先确认动作安排，再开始执行。</p><button class="primary" data-action="review-today-plan">检查今日安排</button><button class="text-button full" data-execute-saved="${nextAction}">按已保存的安排执行</button>`);
+}
+function planDayLocked(day) {
+  return day === dayIndex() && (state.done || state.trainingRecords.some(record => record.type === 'workout'));
+}
+function planView() {
+  const train = draftPlan[selectedDay] === 'train';
+  const ids = draftExercisePlan[selectedDay];
+  const locked = planDayLocked(selectedDay);
+  const dirty = planIsDirty();
+  return `<div class="page plan-page">${head('YOUR ROUTINE', '这一周，按你的想法练', '每个训练日，都可以有自己的动作安排。', '<button class="text-button" data-action="share">分享</button>')}
+    <section class="paper-card panel-corners"><div class="card-heading"><h3>我的周计划</h3><span class="tag ${dirty?'gold-tag':''}">${dirty?'草稿未保存':'已保存'}</span></div>
+    <div class="week-grid" role="group" aria-label="选择一周中的某一天">${DAYS.map((day,i)=>`<button class="day-cell ${draftPlan[i]} ${i===selectedDay?'selected':''}" data-day="${i}" aria-pressed="${i===selectedDay}"><span>周${day}</span><span class="day-type">${draftPlan[i]==='train'?'练':'休'}</span><span class="day-dot"></span></button>`).join('')}</div>
+    <div class="week-summary"><span>${draftPlan.filter(day=>day==='train').length} 天训练 / ${draftPlan.filter(day=>day==='rest').length} 天恢复</span><span>每周重复</span></div>
+    <div class="plan-detail"><div class="plan-day-heading"><h3>周${DAYS[selectedDay]}的安排</h3>${train?`<button class="text-button" data-action="choose-exercises" ${locked?'disabled':''}>选择动作</button>`:''}</div><div class="segmented"><button class="${train?'selected':''}" data-plan-type="train" aria-pressed="${train}" ${locked?'disabled':''}>训练日</button><button class="${!train?'selected':''}" data-plan-type="rest" aria-pressed="${!train}" ${locked?'disabled':''}>恢复休息</button></div>
+    ${locked?'<p class="plan-lock">今天已开始执行，动作和顺序已锁定。可以继续调整其他日期。</p>':''}
+    ${train?`<div class="plan-actions-heading"><div><strong>${ids.length} 个动作 · ${ids.length*3} 组</strong><p>训练约 ${ids.length*20} 分钟</p></div></div>
+    <ol class="planned-exercises">${ids.map((id,position)=>{
+      const index=EXERCISES.findIndex(exercise=>exercise.id===id), exercise=EXERCISES[index];
+      return `<li class="planned-exercise" data-planned-id="${id}"><div class="planned-exercise-heading"><span class="plan-rank">${position+1}</span><div><button class="exercise-link" data-exercise="${index}">${exercise.nameZh}</button><p class="plan-target">主练 · ${exercise.primaryMuscles.map(muscle=>MUSCLES.labels[muscle]).join('、')}</p><p class="plan-exercise-meta">${exercise.equipmentZh} · ${exercise.sets} 组 × ${exercise.reps} 次</p><p class="plan-exercise-meta">熟练度 ${state.skills[index]} / 100 · ${state.skills[index]>=40?'可自动做组':'手动磨合'}</p></div></div><div class="plan-row-actions"><button data-move-up="${position}" aria-label="将${exercise.nameZh}上移" ${locked||position===0?'disabled':''}>↑ 上移</button><button data-move-down="${position}" aria-label="将${exercise.nameZh}下移" ${locked||position===ids.length-1?'disabled':''}>↓ 下移</button><button data-remove-exercise="${id}" aria-label="移除${exercise.nameZh}" ${locked?'disabled':''}>移除</button></div></li>`;
+    }).join('')}</ol><p class="hint">每次可选 1～5 个动作。新动作先手操，熟练后再自动做组。</p>`:'<p class="hint">轻松散步，照常吃饭，留足睡眠。切回训练日时，会保留这一天之前选好的动作。</p>'}
+    </div></section>
+    <section class="paper-card"><div class="card-heading"><h3>什么时候可以托管？</h3><span class="tag ${autoReady()?'gold-tag':''}">${autoReady()?'已就绪':'培养中'}</span></div><div class="unlock-steps"><div><span class="check ${state.habit>=60?'':'empty'}">${state.habit>=60?'✓':''}</span><span>习惯稳定度达到 60 · 当前 ${state.habit}</span></div><div><span class="check ${plannedSkillsReady()?'':'empty'}">${plannedSkillsReady()?'✓':''}</span><span>已保存计划中的动作熟练度都达到 40</span></div><div><span class="check ${state.planHits>=3?'':'empty'}">${state.planHits>=3?'✓':''}</span><span>最近 4 次计划训练至少完成 3 次</span></div></div><p class="hint-block">换入新动作后，需要先亲手练熟。未选入计划的动作不会影响托管解锁。</p></section>
+    <button class="text-button full" data-action="import">导入朋友的计划</button>${dirty?'<button class="text-button full" data-action="reset-plan-draft">恢复已保存的计划</button>':''}<div class="plan-savebar"><p class="plan-save-hint">${dirty?'修改仍是草稿，保存后用于今日训练。':'保存后可分享训练日、动作和顺序。'}</p><button class="primary" data-action="save-plan">保存周计划</button></div></div>`;
+}
+function openExercisePicker() {
+  if(draftPlan[selectedDay]!=='train'||planDayLocked(selectedDay))return;
+  pickerState={day:selectedDay,ids:[...draftExercisePlan[selectedDay]],category:'全部',query:''};
+  const categories=['全部',...new Set(EXERCISES.map(exercise=>exercise.category))];
+  openSheet(`周${DAYS[selectedDay]} · 选择动作`, `<p class="hint">从 ${EXERCISES.length} 个动作中选 1～5 个。点击可添加或取消，返回计划后可以调整顺序。</p><label class="form-label" for="exercise-search">搜索动作或肌群</label><input class="exercise-search" id="exercise-search" type="search" placeholder="例如：胸、哑铃、卷腹" autocomplete="off"><div class="exercise-filters" role="group" aria-label="按部位筛选">${categories.map(category=>`<button data-exercise-filter="${category}" class="${category==='全部'?'selected':''}" aria-pressed="${category==='全部'}">${category}</button>`).join('')}</div><p class="picker-count" aria-live="polite"></p><div class="picker-results"></div><div class="sheet-actions"><button class="primary" data-action="apply-exercises"></button><button class="text-button full" data-action="close">取消，保留原安排</button></div>`);
+  updateExercisePicker();
+}
+function updateExercisePicker() {
+  if(!pickerState||!$('.picker-results'))return;
+  const query=pickerState.query.trim().toLowerCase();
+  const filtered=EXERCISES.filter(exercise=>{
+    const words=[exercise.nameZh,exercise.shortName,exercise.equipmentZh,exercise.category,...exercise.primaryMuscles.map(id=>MUSCLES.labels[id]),...exercise.secondaryMuscles.map(id=>MUSCLES.labels[id])].join(' ').toLowerCase();
+    return (pickerState.category==='全部'||pickerState.category===exercise.category)&&(!query||words.includes(query));
+  });
+  $('.picker-results').innerHTML=filtered.length?filtered.map(exercise=>{
+    const selected=pickerState.ids.includes(exercise.id), index=EXERCISES.indexOf(exercise);
+    return `<button class="picker-exercise ${selected?'selected':''}" data-pick-exercise="${exercise.id}" aria-pressed="${selected}"><span class="picker-check" aria-hidden="true">${selected?'✓':'+'}</span><span class="picker-exercise-copy"><strong>${exercise.nameZh}</strong><small>${exercise.category} · ${exercise.equipmentZh} · 熟练度 ${state.skills[index]}</small><span class="picker-target">主练 ${exercise.primaryMuscles.map(id=>MUSCLES.labels[id]).join('、')}</span><span class="picker-support">辅助 ${exercise.secondaryMuscles.length?exercise.secondaryMuscles.map(id=>MUSCLES.labels[id]).join('、'):'未单列'}</span></span></button>`;
+  }).join(''):'<p class="picker-empty">没找到这个动作，换个动作名、器械或肌群试试。</p>';
+  $('.picker-count').textContent=`已选 ${pickerState.ids.length} / 5 · 当前显示 ${filtered.length} 个动作`;
+  const apply=$('[data-action="apply-exercises"]');
+  apply.textContent=pickerState.ids.length?`使用这 ${pickerState.ids.length} 个动作`:'至少选择 1 个动作';
+  apply.disabled=!PLANS.validateDay(pickerState.ids).valid;
+  $$('[data-exercise-filter]').forEach(button=>{const selected=button.dataset.exerciseFilter===pickerState.category;button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));});
+}
+function togglePickerExercise(id) {
+  if(!pickerState||!EXERCISES.some(exercise=>exercise.id===id))return;
+  if(pickerState.ids.includes(id))pickerState.ids=pickerState.ids.filter(value=>value!==id);
+  else if(pickerState.ids.length>=5){toast('每个训练日最多安排 5 个动作');return;}
+  else pickerState.ids.push(id);
+  const scroll=$('.sheet').scrollTop;
+  updateExercisePicker();
+  $(`[data-pick-exercise="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
+  $('.sheet').scrollTop=scroll;
+}
+function applyPickerExercises() {
+  if(!pickerState||planDayLocked(pickerState.day))return;
+  const check=PLANS.validateDay(pickerState.ids);
+  if(!check.valid){toast(check.message);return;}
+  draftExercisePlan[pickerState.day]=[...pickerState.ids];
+  pickerState=null;
+  closeOverlay();render(true);
+  $('[data-action="choose-exercises"]')?.focus({preventScroll:true});
+  toast('已更新动作草稿，保存周计划后生效');
+}
+function movePlannedExercise(position,delta) {
+  if(planDayLocked(selectedDay))return;
+  const ids=draftExercisePlan[selectedDay], next=position+delta;
+  if(!Number.isInteger(position)||position<0||position>=ids.length||next<0||next>=ids.length)return;
+  [ids[position],ids[next]]=[ids[next],ids[position]];
+  render(true);
+}
+function removePlannedExercise(id) {
+  if(planDayLocked(selectedDay))return;
+  if(draftExercisePlan[selectedDay].length<=1){toast('训练日至少保留 1 个动作，也可以改成恢复日');return;}
+  draftExercisePlan[selectedDay]=draftExercisePlan[selectedDay].filter(value=>value!==id);
+  render(true);$('[data-action="choose-exercises"]')?.focus({preventScroll:true});
+}

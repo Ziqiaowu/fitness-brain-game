@@ -114,7 +114,7 @@ async function holdOnce() {
 }
 
 async function reset(overrides = {}) {
-  await evaluate(`closeOverlay(); state=Object.assign(freshState(),${JSON.stringify(overrides)});draftPlan=[...state.week];tab='home';save();render();`);
+  await evaluate(`closeOverlay(); state=Object.assign(freshState(),${JSON.stringify(overrides)});state.skills=FitnessPlans.normalizeSkills(state.skills);resetPlanDraft();tab='home';save();render();`);
 }
 
 const current = () => evaluate('JSON.parse(JSON.stringify(state))');
@@ -257,7 +257,7 @@ try {
     await cdp('Page.reload');
     await waitFor('!!window.FitnessMuscleUI && document.querySelector(".scene")', 'migrated app');
     const migrated = await current();
-    await check(migrated.version === 2 && migrated.money === 543 && migrated.skills.join(',') === '80,100,60', 'Migration preserves old money and skills');
+    await check(migrated.version === 3 && migrated.money === 543 && migrated.skills.slice(0,3).join(',') === '80,100,60' && migrated.skills.slice(3).every(value=>value===0), 'Migration preserves old money and skills and starts new moves at zero');
     await check(migrated.finishedMoves.join(',') === '1' && migrated.trainingRecords.length === 1 && migrated.trainingRecords[0].mode === 'migrated' && (await summary()).totalSets === 3 && (await summary()).prCount === 0, 'Migration deduplicates valid completions without inventing training or historical PR');
     await click('[data-action="today-muscles"]');
     await check(await evaluate('document.querySelector(".completed-moves").textContent.includes("原存档记录")'), 'Migrated completion identifies its original-save provenance');

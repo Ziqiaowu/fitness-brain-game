@@ -22,7 +22,10 @@
     lats: '背阔肌',
     biceps: '肱二头肌',
     'middle back': '中背部',
-    traps: '斜方肌'
+    traps: '斜方肌',
+    abdominals: '腹肌',
+    forearms: '前臂',
+    calves: '小腿肌群'
   });
 
   const exercises = Object.freeze([
@@ -31,6 +34,8 @@
       nameZh: '徒手深蹲',
       shortName: '深蹲',
       sourceId: 'Bodyweight_Squat',
+      category: '腿臀',
+      equipmentZh: '徒手',
       primaryMuscles: ['quadriceps'],
       secondaryMuscles: ['glutes', 'hamstrings'],
       sets: 3,
@@ -41,6 +46,8 @@
       nameZh: '坐姿器械推胸',
       shortName: '推胸',
       sourceId: 'Machine_Bench_Press',
+      category: '胸',
+      equipmentZh: '固定器械',
       primaryMuscles: ['chest'],
       secondaryMuscles: ['shoulders', 'triceps'],
       sets: 3,
@@ -51,8 +58,118 @@
       nameZh: '宽握颈前高位下拉',
       shortName: '下拉',
       sourceId: 'Wide-Grip_Lat_Pulldown',
+      category: '背',
+      equipmentZh: '绳索器械',
       primaryMuscles: ['lats'],
       secondaryMuscles: ['biceps', 'middle back', 'shoulders'],
+      sets: 3,
+      reps: 8
+    },
+    {
+      id: 'pushups',
+      nameZh: '俯卧撑',
+      shortName: '俯卧撑',
+      sourceId: 'Pushups',
+      category: '胸',
+      equipmentZh: '徒手',
+      primaryMuscles: ['chest'],
+      secondaryMuscles: ['shoulders', 'triceps'],
+      sets: 3,
+      reps: 8
+    },
+    {
+      id: 'dumbbell_bench_press',
+      nameZh: '哑铃卧推',
+      shortName: '哑铃卧推',
+      sourceId: 'Dumbbell_Bench_Press',
+      category: '胸',
+      equipmentZh: '哑铃',
+      primaryMuscles: ['chest'],
+      secondaryMuscles: ['shoulders', 'triceps'],
+      sets: 3,
+      reps: 8
+    },
+    {
+      id: 'seated_cable_row',
+      nameZh: '坐姿绳索划船',
+      shortName: '坐姿划船',
+      sourceId: 'Seated_Cable_Rows',
+      category: '背',
+      equipmentZh: '绳索器械',
+      primaryMuscles: ['middle back'],
+      secondaryMuscles: ['biceps', 'lats', 'shoulders'],
+      sets: 3,
+      reps: 8
+    },
+    {
+      id: 'dumbbell_shoulder_press',
+      nameZh: '哑铃肩推',
+      shortName: '哑铃肩推',
+      sourceId: 'Dumbbell_Shoulder_Press',
+      category: '肩',
+      equipmentZh: '哑铃',
+      primaryMuscles: ['shoulders'],
+      secondaryMuscles: ['triceps'],
+      sets: 3,
+      reps: 8
+    },
+    {
+      id: 'dumbbell_bicep_curl',
+      nameZh: '哑铃弯举',
+      shortName: '哑铃弯举',
+      sourceId: 'Dumbbell_Bicep_Curl',
+      category: '手臂',
+      equipmentZh: '哑铃',
+      primaryMuscles: ['biceps'],
+      secondaryMuscles: ['forearms'],
+      sets: 3,
+      reps: 8
+    },
+    {
+      id: 'triceps_pushdown',
+      nameZh: '绳索下压',
+      shortName: '绳索下压',
+      sourceId: 'Triceps_Pushdown',
+      category: '手臂',
+      equipmentZh: '绳索器械',
+      primaryMuscles: ['triceps'],
+      secondaryMuscles: [],
+      sets: 3,
+      reps: 8
+    },
+    {
+      id: 'dumbbell_lunges',
+      nameZh: '哑铃弓步',
+      shortName: '哑铃弓步',
+      sourceId: 'Dumbbell_Lunges',
+      category: '腿臀',
+      equipmentZh: '哑铃',
+      primaryMuscles: ['quadriceps'],
+      secondaryMuscles: ['calves', 'glutes', 'hamstrings'],
+      sets: 3,
+      reps: 8
+    },
+    {
+      id: 'lying_leg_curl',
+      nameZh: '俯卧腿弯举',
+      shortName: '腿弯举',
+      sourceId: 'Lying_Leg_Curls',
+      category: '腿臀',
+      equipmentZh: '固定器械',
+      primaryMuscles: ['hamstrings'],
+      secondaryMuscles: [],
+      sets: 3,
+      reps: 8
+    },
+    {
+      id: 'crunches',
+      nameZh: '卷腹',
+      shortName: '卷腹',
+      sourceId: 'Crunches',
+      category: '核心',
+      equipmentZh: '徒手',
+      primaryMuscles: ['abdominals'],
+      secondaryMuscles: [],
       sets: 3,
       reps: 8
     }
