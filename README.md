@@ -2,6 +2,8 @@
 
 一款手机竖屏的健身经营游戏原型：先把动作练熟，再让习惯接管日常。
 
+**手机试玩：[打开健身先健脑](https://ziqiaowu.github.io/fitness-brain-game/)**
+
 ## 当前可以体验
 
 - 像素健身房首页与每日训练、恢复安排。
@@ -15,9 +17,11 @@
 
 ## 和朋友试玩
 
-GitHub Pages 启用并发布成功后，可把仓库 **Settings → Pages → Visit site** 中的链接发给朋友。普通公开 Pages 网页不要求玩家登录 GitHub，手机浏览器直接打开即可。
+项目已通过 GitHub Pages 发布，把这个链接发给朋友即可：
 
-首次发布成功后，会在这里补上实际试玩地址。仓库地址用于看代码，Pages 地址用于玩游戏。
+**https://ziqiaowu.github.io/fitness-brain-game/**
+
+手机浏览器直接打开，不需要安装游戏或登录 GitHub。仓库地址用于看代码，Pages 地址用于玩游戏。
 
 每位玩家的进度保存在自己的浏览器，互不影响；没有联机或跨设备云存档。
 
