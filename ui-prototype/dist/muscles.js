@@ -105,7 +105,9 @@
       const factor = finite(raw?.factor) ? Math.max(1, Math.min(1.5, raw.factor)) : 1;
       const qualityStreak = finite(raw?.qualityStreak) ? Math.max(0, Math.min(1, Math.floor(raw.qualityStreak))) : 0;
       const sessions = finite(raw?.sessions) ? Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.floor(raw.sessions))) : 0;
-      return [exercise.id, {factor, qualityStreak, sessions}];
+      const progress = {factor, qualityStreak, sessions};
+      if (finite(raw?.growthCredit)) progress.growthCredit = Math.max(0, Math.min(1.9999, raw.growthCredit));
+      return [exercise.id, progress];
     }));
   }
   function restoreState(saved, defaults) {
@@ -122,7 +124,7 @@
     state.trainingRecords = saved.version === 1 ? legacy.reduce((records,index) => data.recordWorkout(records,data.exercises[index].id,'migrated'),[]) : data.normalizeRecords(saved.trainingRecords);
     state.finishedMoves = data.exercises.flatMap((exercise,index) => state.trainingRecords.some(record => record.type==='workout' && record.exerciseId===exercise.id) ? [index] : []);
     state.muscleEvents = normalizeEvents(saved.muscleEvents);
-    state.trainingHistory = Array.isArray(saved.trainingHistory) ? saved.trainingHistory.filter(day => Number.isInteger(day?.day) && day.day > 0 && day.day < state.day).slice(-28).map(day => ({day:day.day,planType:day.planType==='train'?'train':'rest',planCompleted:!!day.planCompleted,plannedExercises:day.planType==='train'?(root.FitnessPlans.validateDay(day.plannedExercises).valid?[...day.plannedExercises]:root.FitnessPlans.defaultIds):[],records:data.normalizeRecords(day.records),events:normalizeEvents(day.events)})) : [];
+    state.trainingHistory = Array.isArray(saved.trainingHistory) ? saved.trainingHistory.filter(day => Number.isInteger(day?.day) && day.day > 0 && day.day < state.day).slice(-28).map(day => ({day:day.day,planType:day.planType==='train'?'train':'rest',planCompleted:!!day.planCompleted,recoveryAdjusted:!!day.recoveryAdjusted,plannedExercises:day.planType==='train'?(root.FitnessPlans.validateDay(day.plannedExercises).valid?[...day.plannedExercises]:root.FitnessPlans.defaultIds):[],records:data.normalizeRecords(day.records),events:normalizeEvents(day.events)})) : [];
     return state;
   }
   root.FitnessMuscleUI = {bodyMap,targetLabels,exercisePanel,dailyPanel,weeklyPanel,restoreState};

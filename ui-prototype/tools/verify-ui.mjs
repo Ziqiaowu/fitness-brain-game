@@ -23,7 +23,7 @@ try {
   ws.addEventListener('message',ev=>{const m=JSON.parse(ev.data);if(m.id){const q=pending.get(m.id);if(q){clearTimeout(q.timer);pending.delete(m.id);m.error?q.reject(new Error(JSON.stringify(m.error))):q.resolve(m.result);}}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text);});
   const cdp=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;const timer=setTimeout(()=>{pending.delete(n);reject(new Error('CDP timeout '+method));},12000);pending.set(n,{resolve,reject,timer});ws.send(JSON.stringify({id:n,method,params}));});
   const evaluate=async expression=>{const r=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw new Error(r.exceptionDetails.text+' '+r.exceptionDetails.exception?.description);return r.result.value;};
-  const click=selector=>evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});if(!el)throw new Error('Missing element '+${JSON.stringify(selector)});el.click();return true})()`);
+  const click=async selector=>{const result=await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});if(!el)throw new Error('Missing element '+${JSON.stringify(selector)});el.click();return true})()`);if(['[data-action="start-training"]','[data-action="continue-training"]'].includes(selector))await evaluate(`document.querySelector('[data-event-choice="balanced"]')?.click()`);return result;};
   const state=()=>evaluate('JSON.parse(localStorage.getItem("fitness-brain-ui-v1"))');
   const shot=async name=>{await sleep(100);const s=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(path.join(preview,name+'.png'),Buffer.from(s.data,'base64'));};
   await cdp('Page.enable');await cdp('Runtime.enable');
@@ -31,6 +31,7 @@ try {
   await cdp('Page.navigate',{url:targetUrl});
   for(let n=0;n<50;n++){if(await evaluate('!!document.querySelector(".scene")'))break;await sleep(100);}
   await evaluate('Promise.all([...document.images].map(i=>i.decode().catch(()=>{})))');
+  await evaluate('state.eventState=FitnessEvents.createState("ui-regression",state.day);save();render();');
   await shot('01-home-mobile');
   assert(await evaluate('[...document.images].every(i=>i.complete&&i.naturalWidth>0)'), 'Images load');
   if(!smoke) {

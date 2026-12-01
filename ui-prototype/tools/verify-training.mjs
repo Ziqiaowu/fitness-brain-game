@@ -23,7 +23,7 @@ try {
   ws.addEventListener('message',ev=>{const m=JSON.parse(ev.data);if(m.id){const q=pending.get(m.id);if(q){clearTimeout(q.timer);pending.delete(m.id);m.error?q.reject(new Error(JSON.stringify(m.error))):q.resolve(m.result);}}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text);});
   const cdp=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;const timer=setTimeout(()=>{pending.delete(n);reject(new Error('CDP timeout '+method));},12000);pending.set(n,{resolve,reject,timer});ws.send(JSON.stringify({id:n,method,params}));});
   const evaluate=async expression=>{const r=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw new Error(r.exceptionDetails.text+' '+r.exceptionDetails.exception?.description);return r.result.value;};
-  const click=selector=>evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});if(!el)throw new Error('Missing element '+${JSON.stringify(selector)});el.click();return true})()`);
+  const click=async selector=>{const result=await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});if(!el)throw new Error('Missing element '+${JSON.stringify(selector)});el.click();return true})()`);if(['[data-action="start-training"]','[data-action="continue-training"]'].includes(selector))await evaluate(`document.querySelector('[data-event-choice="balanced"]')?.click()`);return result;};
   const state=()=>evaluate('JSON.parse(localStorage.getItem("fitness-brain-ui-v1"))');
   const shot=async name=>{await sleep(100);const s=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(path.join(preview,name+'.png'),Buffer.from(s.data,'base64'));};
   await cdp('Page.enable');await cdp('Runtime.enable');
@@ -33,7 +33,7 @@ try {
   await evaluate('Promise.all([...document.images].map(i=>i.decode().catch(()=>{})))');
 
   const setField=async(selector,value)=>evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.value=${JSON.stringify(String(value))};el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));})()`);
-  const fresh=async()=>{await evaluate('state=freshState(); state.exercisePlan[dayIndex()]=[EXERCISES[1].id]; resetPlanDraft();save();tab="home";render();');};
+  const fresh=async()=>{await evaluate('state=freshState(); state.eventState=FitnessEvents.createState("ui-regression",state.day); state.exercisePlan[dayIndex()]=[EXERCISES[1].id]; resetPlanDraft();save();tab="home";render();');};
   async function holdOnce(){const p=await evaluate('(()=>{const r=document.querySelector("#hold-button").getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()');await cdp('Input.dispatchMouseEvent',{type:'mousePressed',...p,button:'left',clickCount:1});await sleep(1210);await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',...p,button:'left',clickCount:1});await sleep(70);}
   assert(await evaluate('state.version===4 && state.prescriptionPlan.length===7'), 'New save schema contains prescriptions');
   await fresh();await click('[data-tab="plan"]');await click('[data-edit-prescription="machine_chest_press"]');

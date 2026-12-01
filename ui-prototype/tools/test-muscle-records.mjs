@@ -377,3 +377,18 @@ test('real model records survive JSON migration and render their actual weekly v
   assert.equal(damaged.trainingRecords.length, 0);
   assert.equal(damaged.finishedMoves.length, 0);
 });
+
+
+test('event growth credit survives reload as a bounded fraction and does not invent legacy bonus', () => {
+  const {ui} = uiHarness();
+  const saved = {...defaults(), trainingProgress:{
+    machine_chest_press:{factor:1.02,qualityStreak:0,sessions:2,growthCredit:0.05},
+    bodyweight_squat:{factor:1,qualityStreak:1,sessions:1},
+    crunches:{factor:1,qualityStreak:0,sessions:0,growthCredit:100}
+  }};
+  const restored=ui.restoreState(saved,defaults());
+  assert.equal(restored.trainingProgress.machine_chest_press.growthCredit,0.05);
+  assert.equal(restored.trainingProgress.bodyweight_squat.growthCredit,undefined);
+  assert.ok(restored.trainingProgress.crunches.growthCredit<2);
+  assert.equal(saved.trainingProgress.crunches.growthCredit,100);
+});

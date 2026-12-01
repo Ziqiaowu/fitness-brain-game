@@ -24,7 +24,7 @@ function pendingPlanSheet(nextAction) {
   openSheet('今天的安排还没保存', `<p>你改过今天的计划。先确认动作、负重与余力安排，再开始执行。</p><button class="primary" data-action="review-today-plan">检查今日安排</button><button class="text-button full" data-execute-saved="${nextAction}">按已保存的安排执行</button>`);
 }
 function planDayLocked(day) {
-  return day === dayIndex() && (state.done || state.trainingRecords.some(record => record.type === 'workout'));
+  return day === dayIndex() && (state.done || !!state.eventState?.daily?.selected || state.trainingRecords.some(record => record.type === 'workout'));
 }
 function planView() {
   const train = draftPlan[selectedDay] === 'train';
