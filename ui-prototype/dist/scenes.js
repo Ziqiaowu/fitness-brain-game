@@ -101,14 +101,14 @@
     const variant = allowed.includes(kind) ? kind : 'gym';
     const place = placeKind(variant);
     const key = { gym: 'gym', kitchen: 'kitchen', garden: 'recovery' }[place];
-    const mode = { gym: 'idle', meal: 'meal', recovery: 'walk', success: 'success' }[variant];
+    const mode = { gym: 'idle', meal: 'meal', recovery: 'rest', success: 'success' }[variant];
     const weather = weatherForDay(options.day);
     const label = options.label || { gym: '暖灯下的健身房', meal: '厨房里，一餐慢慢准备好', recovery: '庭院里，给今天留一点空闲', success: '完成今天的练习，轻轻庆祝' }[variant];
     return '<figure class="mini-scene scene-mini-' + variant + '" data-scene-kind="' + place +
       '" data-weather="' + weather + '" data-scene-time="' + (variant === 'success' ? 'evening' : 'day') +
       '" aria-label="' + escape(label) + '">' + backdrop(options.assets, key) +
       '<div class="scene-tone" aria-hidden="true"></div><div class="scene-floor" aria-hidden="true"></div>' +
-      ambient({ weather, kind: variant }) + '<div class="scene-actor' + (variant === 'recovery' ? ' scene-actor-walking' : '') + '">' +
+      ambient({ weather, kind: variant }) + '<div class="scene-actor' + (mode === 'walk' ? ' scene-actor-walking' : '') + '">' +
       actor(mode, label) + '</div><figcaption class="scene-description">' + escape(label) + '</figcaption></figure>';
   }
 

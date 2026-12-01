@@ -10,7 +10,10 @@ html = (dist / 'index.html').read_text(encoding='utf-8')
 asset_files = [('gym', 'gym-interior-v2.webp'), ('athlete', 'athlete.png'), ('recovery', 'recovery-garden.webp'), ('kitchen', 'meal-kitchen.webp')]
 assets = {name: 'data:image/' + ('webp' if filename.endswith('.webp') else 'png') + ';base64,' + base64.b64encode((dist / 'assets' / filename).read_bytes()).decode('ascii') for name, filename in asset_files}
 html = re.sub(r'<link rel="stylesheet" href="([^" :]+)">', lambda match: '<style>\n' + (dist / match[1].split('?', 1)[0]).read_text(encoding='utf-8') + '\n</style>', html)
-html = html.replace('</head>', '<script>window.UI_ASSETS=' + json.dumps(assets) + ';</script>\n</head>')
+sprites = {path.stem: 'data:image/webp;base64,' + base64.b64encode(path.read_bytes()).decode('ascii') for path in sorted((dist / 'assets' / 'sprites').glob('*.webp'))}
+if len(sprites) != 17:
+    raise ValueError('Expected all 17 sprite strips before exporting')
+html = html.replace('</head>', '<script>window.UI_ASSETS=' + json.dumps(assets) + ';window.UI_SPRITES=' + json.dumps(sprites) + ';</script>\n</head>')
 html = re.sub(r'<script src="([^" :]+)"></script>', lambda match: '<script>\n' + (dist / match[1].split('?', 1)[0]).read_text(encoding='utf-8').replace('</script', '<\\/script') + '\n</script>', html)
 # Preserve third-party notices when sharing this single-file copy.
 notices = '\n\n'.join(path.name + '\n' + path.read_text(encoding='utf-8') for path in sorted((dist / 'licenses').glob('*')))

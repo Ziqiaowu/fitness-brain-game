@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "createdFor": "健身先健脑",
+  "date": "2026-12-01",
+  "generator": "OpenAI built-in image_gen",
+  "kind": "New AI-generated raster character and exercise frames",
+  "reference": "assets/athlete.png",
+  "referenceUse": "Character identity, clothing and pixel-art direction",
+  "runtimeManifest": "data/actor-sprites.js",
+  "animationCount": 17,
+  "framesPerAnimation": 4,
+  "frameSize": [320, 220],
+  "stripSize": [1280, 220],
+  "format": "Lossless WebP with alpha transparency",
+  "preparation": [
+    "AI-generated exercise and daily-activity atlases",
+    "AI corrections for layout, transparency and style where needed",
+    "Crop source frames; use one shared fit scale per animation",
+    "Align anchors where needed without redrawing or deforming the character",
+    "Assemble four frames into a horizontal transparent strip"
+  ],
+  "runtime": "An image strip is clipped to one frame; JavaScript selects whole frames. No Canvas or SVG character drawing.",
+  "scope": "Four-keyframe game-art prototype. Equipment and small body details can vary between AI frames; not a form-coaching animation."
+}

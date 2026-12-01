@@ -1,4 +1,4 @@
-/* Backgrounds, actor canvases and decorative atmosphere remain separate layers. */
+/* Backgrounds, raster sprite actors and decorative atmosphere remain separate layers. */
 .scene.living-scene,.mini-scene{position:relative;isolation:isolate;overflow:hidden;width:100%;max-width:100%;background:#254644;contain:paint}
 .scene.living-scene{height:300px;min-height:300px}
 .mini-scene{height:var(--mini-scene-height,156px);margin:0 0 16px;border:1px solid #6b827252;--scene-actor-width:160px}
@@ -17,7 +17,7 @@
 .living-scene::after{z-index:5;background:linear-gradient(180deg,#0b242552 0,transparent 32%,transparent 63%,#142e30 100%)}
 .mini-scene::after{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;box-shadow:inset 0 0 35px #0b242c38}
 .scene-actor{position:absolute;z-index:4;left:50%;bottom:48px;width:var(--scene-actor-width,184px);max-width:65%;transform:translateX(-50%);pointer-events:none;line-height:0}
-.scene-actor canvas.pixel-actor{width:100%;height:auto;max-width:100%;image-rendering:pixelated;pointer-events:none}
+.scene-actor .sprite-actor{width:100%;height:auto;max-width:100%;image-rendering:pixelated;pointer-events:none}
 .living-scene[data-scene-kind="garden"]>.scene-actor{left:47%;bottom:48px;--scene-actor-width:176px}
 .mini-scene>.scene-actor{bottom:9px}
 .scene-mini-meal>.scene-actor{left:53%;bottom:7px}

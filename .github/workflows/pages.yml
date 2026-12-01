@@ -8,6 +8,7 @@ on:
       - 'ui-prototype/tools/test-muscle-records.mjs'
       - 'ui-prototype/tools/test-plans.mjs'
       - 'ui-prototype/tools/test-training.mjs'
+      - 'ui-prototype/tools/test-sprites.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -36,12 +37,13 @@ jobs:
           node --check ui-prototype/dist/training.js
           node --check ui-prototype/dist/training-ui.js
           node --check ui-prototype/dist/actor.js
+          node --check ui-prototype/dist/data/actor-sprites.js
           node --check ui-prototype/dist/scenes.js
           node --check ui-prototype/dist/scene-ui.js
           node --check ui-prototype/dist/data/exercise-muscles.js
           node --check ui-prototype/dist/data/muscle-map.js
-      - name: Check muscle recording rules
-        run: node --test ui-prototype/tools/test-muscle-records.mjs ui-prototype/tools/test-plans.mjs ui-prototype/tools/test-training.mjs
+      - name: Check game and sprite rules
+        run: node --test ui-prototype/tools/test-muscle-records.mjs ui-prototype/tools/test-plans.mjs ui-prototype/tools/test-training.mjs ui-prototype/tools/test-sprites.mjs
       - name: Check publishable files
         run: |
           test -s ui-prototype/dist/index.html
@@ -55,6 +57,7 @@ jobs:
           test -s ui-prototype/dist/assets/recovery-garden.webp
           test -s ui-prototype/dist/assets/meal-kitchen.webp
           test -s ui-prototype/dist/assets/scenes-provenance.json
+          test -s ui-prototype/dist/assets/sprites-provenance.json
           test -s ui-prototype/dist/licenses/musclemap-MIT.txt
           test -s ui-prototype/dist/licenses/free-exercise-db-Unlicense.txt
           test -s ui-prototype/dist/assets/gym.png

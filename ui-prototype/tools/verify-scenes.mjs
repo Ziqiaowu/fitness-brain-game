@@ -33,18 +33,21 @@ try {
   await evaluate('Promise.all([...document.images].map(i=>i.decode().catch(()=>{})))');
 
 
-  const digest=selector=>evaluate(`(()=>{const c=document.querySelector(${JSON.stringify(selector)});const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let h=2166136261;for(let n=0;n<d.length;n++)h=Math.imul(h^d[n],16777619);return h>>>0})()`);
+  const digest=selector=>evaluate(`(()=>{const actor=document.querySelector(${JSON.stringify(selector)});const img=actor.querySelector('.sprite-strip');if(!img.complete||img.naturalWidth!==1280||img.naturalHeight!==220)throw new Error('Sprite not decoded at expected size');const c=document.createElement('canvas');c.width=320;c.height=220;const ctx=c.getContext('2d');ctx.drawImage(img,Number(actor.dataset.frame)*320,0,320,220,0,0,320,220);const d=ctx.getImageData(0,0,320,220).data;let h=2166136261;for(let n=0;n<d.length;n++)h=Math.imul(h^d[n],16777619);return h>>>0})()`);
   const loaded=()=>evaluate('Promise.all([...document.images].map(image=>image.decode().catch(()=>{})))');
   const fresh=()=>evaluate('closeOverlay();state=freshState();resetPlanDraft();tab="home";setSceneMotion("auto");render();');
   async function holdOnce(){const p=await evaluate('(()=>{const r=document.querySelector("#hold-button").getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()');await cdp('Input.dispatchMouseEvent',{type:'mousePressed',...p,button:'left',clickCount:1});await sleep(1210);await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',...p,button:'left',clickCount:1});await sleep(70);}
   await loaded();await sleep(180);
-  assert(await evaluate('!!document.querySelector(".living-scene canvas") && document.querySelector(".living-scene").dataset.sceneKind==="gym"'), 'Gym has a separate animated actor and background');
+  assert(await evaluate('!!document.querySelector(".living-scene .sprite-actor") && document.querySelector(".living-scene").dataset.sceneKind==="gym"'), 'Gym has a separate animated actor and background');
   assert(await evaluate('[...document.images].every(image=>image.complete&&image.naturalWidth>0)'), 'All visible scene assets decode');
+  const idleFrames=new Set();
+  for(let n=0;n<7;n++){idleFrames.add(await evaluate('document.querySelector(".living-scene .sprite-actor").dataset.frame'));await sleep(140);}
+  assert(idleFrames.size>1,'Ambient animation actually advances image frames');
   const before=await evaluate('JSON.stringify(state)');await click('[data-action="settings"]');await click('[data-action="scene-gallery"]');
   for(const [kind,place] of [['gym','gym'],['recovery','garden'],['meal','kitchen']]){
     await click(`[data-scene-choice="${kind}"]`);await loaded();await sleep(120);
     assert(await evaluate(`document.querySelector('.scene-gallery-preview .mini-scene').dataset.sceneKind===${JSON.stringify(place)}`), 'Gallery renders '+kind);
-    assert(await evaluate('FitnessActor.stats().visibleCanvases===1'), 'Only foreground gallery actor animates: '+kind);
+    assert(await evaluate('FitnessActor.stats().visibleSprites===1'), 'Only foreground gallery actor animates: '+kind);
     await shot('gallery-'+kind);
   }
   assert(await evaluate(`JSON.stringify(state)===${JSON.stringify(before)}`), 'Scene gallery does not change game progress or date');
@@ -54,7 +57,7 @@ try {
   await fresh();await evaluate('state.day=9;render();');await loaded();
   assert(await evaluate('document.querySelector(".living-scene").dataset.sceneKind==="garden" && !!document.querySelector("[data-actor-mode=walk]")'), 'Recovery day uses walking courtyard');await shot('recovery-mobile');
   await click('[data-action="rest"]');
-  assert(await evaluate('!!document.querySelector("#overlay .scene-mini-recovery")'), 'Recovery checkout has its own scene');
+  assert(await evaluate('!!document.querySelector("#overlay .scene-mini-recovery [data-actor-mode=rest]")'), 'Recovery checkout has its own scene');
   await fresh();
   const variants=new Set();
   for(let d=1;d<=3;d++){
@@ -62,36 +65,46 @@ try {
     variants.add(await evaluate('document.querySelector(".living-scene").dataset.weather'));
   }
   assert(variants.size===3,'Visual weather cycles through three distinct atmospheres');
-  await fresh();await shot('gym-mobile');
+  await fresh();await loaded();await shot('gym-mobile');
+  assert(await evaluate('document.querySelectorAll("canvas, .sprite-actor svg").length===0'), 'Actors render from images without Canvas or SVG');
   for(let i=0;i<12;i++){
-    await evaluate(`exerciseSheet(${i});`);await sleep(70);
-    const canvas='#overlay .movement-preview canvas';
-    await evaluate('ACTOR.setProgress(document.querySelector("#overlay canvas"),0)');await sleep(65);
-    const initial=await digest(canvas);
-    await evaluate('ACTOR.setProgress(document.querySelector("#overlay canvas"),0.5)');await sleep(65);
-    const contracted=await digest(canvas);
-    assert(initial!==contracted,'Distinct articulated movement for exercise '+i);
+    await evaluate(`exerciseSheet(${i});`);await loaded();await sleep(70);
+    const sprite='#overlay .movement-preview .sprite-actor';
+    assert(await evaluate('document.querySelector("#overlay .sprite-viewport").getBoundingClientRect().bottom<=document.querySelector(".movement-preview-label").getBoundingClientRect().top+1'), 'Caption stays outside the complete sprite '+i);
+    await evaluate('ACTOR.setProgress(document.querySelector("#overlay .sprite-actor"),0)');await sleep(140);
+    const initial=await digest(sprite);
+    await evaluate('ACTOR.setProgress(document.querySelector("#overlay .sprite-actor"),0.5)');await sleep(140);
+    const contracted=await digest(sprite);
+    assert(await evaluate('Number(document.querySelector("#overlay .sprite-actor").dataset.frame)===3'), 'Halfway training progress reaches contraction frame '+i);
+    await evaluate('ACTOR.setProgress(document.querySelector("#overlay .sprite-actor"),1)');
+    assert(initial===await digest(sprite),'Full movement returns to starting image '+i);
+    await evaluate('ACTOR.setProgress(document.querySelector("#overlay .sprite-actor"),0.5)');await sleep(140);
+    assert(initial!==contracted,'Distinct raster keyframes for exercise '+i);
     if([0,1,2,3,4,7,10,11].includes(i))await shot('exercise-'+i);
   }
   await click('[data-action="close"]');await click('[data-action="settings"]');await click('[data-motion-setting="off"]');await click('[data-action="close"]');
   assert(await evaluate('!FitnessActor.stats().rafActive && document.documentElement.dataset.motion==="off"'), 'Motion preference stops actor animation loop');
-  await cdp('Page.reload');await sleep(250);
+  const previousOrigin=await evaluate('performance.timeOrigin');
+  await cdp('Page.reload');
+  let reloaded=false;
+  for(let n=0;n<80;n++){try{reloaded=await evaluate(`performance.timeOrigin!==${previousOrigin}&&document.readyState==="complete"&&!!window.FitnessActor&&!!document.querySelector(".living-scene .sprite-actor")`);}catch{}if(reloaded)break;await sleep(100);}
+  assert(reloaded,'Reload finishes with the new sprite renderer');await loaded();
   assert(await evaluate('motionPreference==="off"&&!FitnessActor.stats().enabled'), 'Motion choice persists through reload');
-  await evaluate('exerciseSheet(0)');await sleep(100);
-  const still=await digest('#overlay canvas');await evaluate('ACTOR.setProgress(document.querySelector("#overlay canvas"),0.5)');await sleep(100);
-  assert(still===await digest('#overlay canvas'),'Reduced motion keeps actor pose static during progress updates');
+  await evaluate('exerciseSheet(0)');await loaded();await sleep(100);
+  const still=await digest('#overlay .sprite-actor');await evaluate('ACTOR.setProgress(document.querySelector("#overlay .sprite-actor"),0.5)');await sleep(100);
+  assert(still===await digest('#overlay .sprite-actor'),'Reduced motion keeps actor pose static during progress updates');
   await click('[data-action="close"]');await fresh();await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await sleep(120);
   assert(await evaluate('!sceneMotionEnabled()&&!FitnessActor.stats().rafActive'), 'System reduced-motion setting is respected');
   await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});await sleep(100);
   await click('[data-action="start-training"]');await click('[data-manual-move]');await loaded();
-  assert(await evaluate('document.querySelector("#overlay canvas").dataset.exerciseId==="bodyweight_squat"'), 'Training uses the selected exercise actor');
+  assert(await evaluate('document.querySelector("#overlay .sprite-actor").dataset.exerciseId==="bodyweight_squat"'), 'Training uses the selected exercise actor');
   await shot('training-mobile');await holdOnce();await holdOnce();
   assert(await evaluate('state.finishedMoves.length===1&&state.trainingRecords.length===1&&!!document.querySelector(".scene-mini-success")'), 'Animation completes through existing settlement exactly once');
   await shot('completion-mobile');await click('[data-action="close"]');
   await evaluate('state.done=true;render();');
   assert(await evaluate('document.querySelector(".living-scene").dataset.sceneTime==="evening"'), 'Completed day changes to evening atmosphere');
   await evaluate('tab="plan";render();');await sleep(130);
-  assert(await evaluate('FitnessActor.stats().activeCanvases===0&&!FitnessActor.stats().rafActive'), 'Navigation releases removed canvases and the animation loop');
+  assert(await evaluate('FitnessActor.stats().activeSprites===0&&!FitnessActor.stats().rafActive'), 'Navigation releases removed sprites and the animation loop');
   await fresh();await evaluate('document.querySelector(".living-scene").style.display="none";refreshSceneAnimations();');await sleep(150);
   assert(await evaluate('!FitnessActor.stats().rafActive'), 'Offscreen or hidden scene does not keep drawing');
   await fresh();
@@ -100,6 +113,8 @@ try {
     for(const name of ['home','food','growth']){await click(`[data-tab="${name}"]`);assert(await evaluate('document.documentElement.scrollWidth<=innerWidth&&document.querySelector("#view").scrollWidth<=document.querySelector("#view").clientWidth'),`Scene layout fits ${name} ${width}px`);}
     await click('[data-tab="home"]');await click('[data-action="start-training"]');await click('[data-manual-move]');
     assert(await evaluate('document.querySelector(".training").scrollWidth<=innerWidth'),`Training animation fits ${width}px`);
+    await loaded();
+    assert(await evaluate('(()=>{const v=document.querySelector("#overlay .sprite-viewport");const r=v.getBoundingClientRect();const img=v.querySelector("img");return Math.abs(r.width/r.height-320/220)<0.02&&Math.abs(img.getBoundingClientRect().width/r.width-4)<0.02&&getComputedStyle(v).overflow==="hidden"})()'),`Exactly one undistorted image frame fits ${width}px`);
     await click('[data-action="leave-training"]');
   }
   assert(errors.length===0,'No scene runtime errors');
