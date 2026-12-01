@@ -4,6 +4,7 @@ const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const STORAGE = 'fitness-brain-ui-v1';
 const ASSETS = window.UI_ASSETS || { gym: 'assets/gym-interior-v2.webp', athlete: 'assets/athlete.png', recovery: 'assets/recovery-garden.webp', kitchen: 'assets/meal-kitchen.webp' };
 const ACTOR = window.FitnessActor;
+const QTE = window.FitnessQTE;
 const SCENES = window.FitnessScenes;
 const MUSCLES = window.FitnessMuscles;
 const MUSCLE_UI = window.FitnessMuscleUI;
@@ -96,7 +97,7 @@ function openSheet(title, content) {
 }
 function closeOverlay() {
   pickerState=null;
-  if (training) { cancelAnimationFrame(training.raf); training = null; }
+  if (training) { cancelAnimationFrame(training.raf); clearTimeout(training.finishTimer); QTE.reset($('#overlay .training-stage')); training = null; }
   $('#overlay').hidden = true; $('#overlay').innerHTML = ''; $('#app').inert = false;
   refreshSceneAnimations();
   if (lastFocus?.isConnected) lastFocus.focus(); else $('.bottom-nav .active').focus();
@@ -184,31 +185,62 @@ function startTraining(pr=false) {
 function showTraining(i,pr=false) {
   clearTimeout(toastTimer); $('#toast').classList.remove('visible');
   if ($('#overlay').hidden) lastFocus = document.activeElement;
-  training={i,pr,rep:0,pressed:false,value:0,raf:0,start:0};
-  $('#overlay').innerHTML=`<section class="training" role="dialog" aria-modal="true" aria-label="${pr?'PR 挑战':MOVES[i]+'动作练习'}" tabindex="-1"><div class="training-top"><div><small>${pr?'PERSONAL RECORD':`今日训练 · ${todayIndices().indexOf(i)+1} / ${todayIndices().length}`}</small><h3>${pr?`器械推胸 · ${prTarget()} kg`:EXERCISES[i].nameZh}</h3></div><button class="text-button" data-action="leave-training">${pr?'放弃挑战':'暂停返回'}</button></div><div class="training-stage animated-training-stage"><img class="training-bg" src="${ASSETS.gym}" alt="">${SCENES.ambient({kind:'gym',weather:SCENES.weatherForDay(state.day)})}${ACTOR.markup({exerciseId:EXERCISES[i].id,mode:'training',label:EXERCISES[i].nameZh+' · 随操作变化的像素动画'})}<div class="stage-bubble" id="training-tip">${pr?'稳住节奏，别急着加速':'先找到舒服、稳定的节奏'}</div><div class="rep-count"><span id="rep-number">0</span><small> / ${pr?'1 次尝试':'2 段节奏'}</small></div></div><div class="training-controls">${!pr&&pendingTraining?`<p class="session-training-plan">${loadLabel(EXERCISES[i].id,pendingTraining.prescription.load)} · ${pendingTraining.prescription.sets} 组 × ${pendingTraining.prescription.reps} 次 · RIR ${pendingTraining.prescription.rir}${pendingTraining.extraReps?' · 追加尝试':''}</p>`:''}<div class="training-targets"><b>主练 ${EXERCISES[i].primaryMuscles.map(id=>MUSCLES.labels[id]).join("、")}</b><br>辅助 ${EXERCISES[i].secondaryMuscles.length?EXERCISES[i].secondaryMuscles.map(id=>MUSCLES.labels[id]).join("、"):"未单列"}</div><div class="training-title"><h2>${pr?'试着突破自己':'把动作节奏做稳'}</h2><span class="tag">${pr?'PR':'短手操'}</span></div><p class="training-caption" id="timing-help">按住下方按钮，白线进入金色区时松手。</p><div class="timing-meter" role="meter" aria-label="动作节奏" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="timing-zone"></span><span class="timing-tick"></span></div><div class="meter-labels"><span>准备</span><span class="gold">金色区松手</span><span>过快</span></div><button class="hold-button" id="hold-button" aria-describedby="timing-help">按住 · 稳住</button><p class="training-footer">${pr?'你可以随时放弃这次挑战。':'两段节奏代表动作练习；完成后按负重、次数与余力结算全部组。'}</p></div></section>`;
+  if(training){cancelAnimationFrame(training.raf);clearTimeout(training.finishTimer);}
+  training={i,pr,rep:0,pressed:false,value:0,raf:0,start:0,resolving:false,finishTimer:0,inputSource:null,keyCode:null};
+  $('#overlay').innerHTML=`<section class="training" role="dialog" aria-modal="true" aria-label="${pr?'PR 挑战':MOVES[i]+'动作练习'}" tabindex="-1"><div class="training-top"><div><small>${pr?'PERSONAL RECORD':`今日训练 · ${todayIndices().indexOf(i)+1} / ${todayIndices().length}`}</small><h3>${pr?`器械推胸 · ${prTarget()} kg`:EXERCISES[i].nameZh}</h3></div><button class="text-button" data-action="leave-training">${pr?'放弃挑战':'暂停返回'}</button></div><div class="training-stage animated-training-stage"><img class="training-bg" src="${ASSETS.gym}" alt="">${SCENES.ambient({kind:'gym',weather:SCENES.weatherForDay(state.day)})}${ACTOR.markup({exerciseId:EXERCISES[i].id,mode:'training',label:EXERCISES[i].nameZh+' · 随操作变化的像素动画'})}<div class="qte-cue" aria-hidden="true"><strong id="qte-label">READY</strong><span id="qte-subtitle">按住发力</span></div><div class="stage-bubble" id="training-tip" role="status" aria-live="polite">${pr?'稳住节奏，别急着加速':'先找到舒服、稳定的节奏'}</div><div class="rep-count"><span id="rep-number">0</span><small> / ${pr?'1 次尝试':'2 段节奏'}</small></div></div><div class="training-controls">${!pr&&pendingTraining?`<p class="session-training-plan">${loadLabel(EXERCISES[i].id,pendingTraining.prescription.load)} · ${pendingTraining.prescription.sets} 组 × ${pendingTraining.prescription.reps} 次 · RIR ${pendingTraining.prescription.rir}${pendingTraining.extraReps?' · 追加尝试':''}</p>`:''}<div class="training-targets"><b>主练 ${EXERCISES[i].primaryMuscles.map(id=>MUSCLES.labels[id]).join("、")}</b><br>辅助 ${EXERCISES[i].secondaryMuscles.length?EXERCISES[i].secondaryMuscles.map(id=>MUSCLES.labels[id]).join("、"):"未单列"}</div><div class="training-title"><h2>${pr?'试着突破自己':'把动作节奏做稳'}</h2><span class="tag">${pr?'PR':'短手操'}</span></div><p class="training-caption" id="timing-help">按住发力，人物轮廓由细白光变成厚金光；金色区内松手。</p><div class="timing-meter" role="meter" aria-label="动作节奏" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="timing-zone"></span><span class="timing-tick"></span></div><div class="meter-labels"><span>准备</span><span class="gold">金色区松手</span><span>过晚</span></div><button class="hold-button" id="hold-button" aria-pressed="false" aria-describedby="timing-help">按住 · 稳住</button><p class="training-footer">${pr?'你可以随时放弃这次挑战。':'两段节奏代表动作练习；完成后按负重、次数与余力结算全部组。'}</p></div></section>`;
   $('#overlay').hidden=false; $('#app').inert = true; $('#overlay .training').focus();
   refreshSceneAnimations();
   const hold=$('#hold-button');
-  hold.addEventListener('pointerdown', e=>{ if(e.button!==0 || !e.isPrimary)return; e.preventDefault(); hold.setPointerCapture(e.pointerId); beginHold(e.pointerId); });
+  hold.addEventListener('pointerdown', e=>{ if(e.button!==0 || !e.isPrimary)return; e.preventDefault(); if(beginHold(e.pointerId))hold.setPointerCapture(e.pointerId); });
   hold.addEventListener('pointerup', e=>{ if(training?.pointerId!==e.pointerId)return; e.preventDefault(); releaseHold(false); });
   hold.addEventListener('pointercancel', e=>{if(training?.pointerId===e.pointerId)releaseHold(true);});
   hold.addEventListener('lostpointercapture', e=>{ if(training?.pressed&&training.pointerId===e.pointerId)releaseHold(true); });
-  hold.addEventListener('keydown', e=>{if((e.code==='Space'||e.code==='Enter')&&!e.repeat){e.preventDefault();beginHold();}});
-  hold.addEventListener('keyup', e=>{if(e.code==='Space'||e.code==='Enter'){e.preventDefault();releaseHold(false);}});
+  hold.addEventListener('keydown', e=>{if(e.code==='Space'||e.code==='Enter'){e.preventDefault();if(!e.repeat)beginHold(null,e.code);}});
+  hold.addEventListener('keyup', e=>{if(e.code==='Space'||e.code==='Enter'){e.preventDefault();if(training?.inputSource==='keyboard'&&training.keyCode===e.code)releaseHold(false);}});
+  hold.addEventListener('blur',()=>{if(training?.pressed)releaseHold(true);});
+  hold.addEventListener('contextmenu',e=>e.preventDefault());
 }
-function beginHold(pointerId=null) {
-  if(!training || training.pressed)return;
-  training.pressed=true; training.pointerId=pointerId; training.start=performance.now(); training.value=0;
-  $('#hold-button').classList.add('pressed'); $('#hold-button').textContent='稳住…进入金色区松手';
-  const tick=now=>{if(!training?.pressed)return; training.value=Math.min(100,(now-training.start)/18); $('.timing-tick').style.left=training.value+'%'; $('.timing-meter').setAttribute('aria-valuenow',Math.round(training.value)); ACTOR.setProgress($('#overlay .sprite-actor'),Math.min(1,training.value/68)); if(training.value===100) {releaseHold(false);return;} training.raf=requestAnimationFrame(tick);};
+function paintHold(value) {
+  training.value=value;
+  $('.timing-tick').style.left=value+'%';$('.timing-meter').setAttribute('aria-valuenow',Math.round(value));
+  ACTOR.setProgress($('#overlay .sprite-actor'),Math.min(1,value/68));
+  const sample=QTE.update($('#overlay .training-stage'),value);
+  const cue=sample.phase==='release'?['RELEASE','现在松手']:sample.phase==='late'?['TOO LATE','已经按过头了']:['HOLD',value<31?'稳住，继续按住':'接近了，留意金光'];
+  $('#qte-label').textContent=cue[0];$('#qte-subtitle').textContent=cue[1];
+  $('.timing-meter').setAttribute('aria-valuetext',cue[1]);
+}
+function beginHold(pointerId=null,keyCode=null) {
+  if(!training || training.pressed || training.resolving)return false;
+  training.pressed=true;training.pointerId=pointerId;training.keyCode=keyCode;training.inputSource=pointerId===null?'keyboard':'pointer';training.start=performance.now();training.value=0;
+  $('#hold-button').classList.add('pressed');$('#hold-button').setAttribute('aria-pressed','true');$('#hold-button').textContent='稳住…金光亮起时松手';
+  $('#training-tip').textContent='看轮廓金光，找准松手时机';
+  QTE.begin($('#overlay .training-stage'));paintHold(0);
+  const active=training;
+  const tick=now=>{if(training!==active||!active.pressed)return;paintHold(Math.min(100,(now-active.start)/18));if(active.value===100){releaseHold(false);return;}active.raf=requestAnimationFrame(tick);};
   training.raf=requestAnimationFrame(tick);
+  return true;
 }
 function releaseHold(cancelled) {
   if(!training?.pressed)return;
-  training.pressed=false; cancelAnimationFrame(training.raf); $('#hold-button').classList.remove('pressed'); $('#hold-button').textContent='按住 · 稳住'; ACTOR.setProgress($('#overlay .sprite-actor'),null);
-  if(cancelled){$('#training-tip').textContent='已暂停，这次操作不计入结果';return;}
-  if(training.value>=57 && training.value<=79) {ACTOR.pulse($('#overlay .sprite-actor'),'success');training.rep++;$('#rep-number').textContent=training.rep;$('#training-tip').textContent='节奏正好，稳稳完成'; if(training.rep>=(training.pr?1:2)) {const t=training;training=null; if(t.pr){finishPR();}else finishMove(t.i);}}
-  else $('#training-tip').textContent=training.value<57?'稍早了一点，再稳一会儿':'节奏有点急，放慢一点再试';
+  const active=training,stage=$('#overlay .training-stage'),hold=$('#hold-button');
+  cancelAnimationFrame(active.raf);active.raf=0;
+  paintHold(cancelled?0:Math.min(100,(performance.now()-active.start)/18));
+  active.pressed=false;active.pointerId=null;active.inputSource=null;active.keyCode=null;
+  hold.classList.remove('pressed');hold.setAttribute('aria-pressed','false');hold.textContent='按住 · 稳住';
+  ACTOR.setProgress($('#overlay .sprite-actor'),null);
+  if(cancelled){QTE.finish(stage,'cancel');$('#qte-label').textContent='READY';$('#qte-subtitle').textContent='随时再来';$('.timing-meter').setAttribute('aria-valuetext','已取消，准备重新开始');$('#training-tip').textContent='已暂停，这次操作不计入结果';return;}
+  if(active.value>=57 && active.value<=79) {
+    ACTOR.setProgress($('#overlay .sprite-actor'),1);QTE.finish(stage,'success');
+    active.rep++;$('#rep-number').textContent=active.rep;$('#qte-label').textContent='PERFECT';$('#qte-subtitle').textContent='稳稳拿下！';$('#training-tip').textContent='精准松手，节奏正好';
+    if(active.rep>=(active.pr?1:2)){
+      active.resolving=true;hold.setAttribute('aria-disabled','true');hold.textContent='稳稳完成';
+      // Let the feedback be seen before replacing the stage. Closing the dialog
+      // cancels this callback; stale callbacks can never settle a new session.
+      active.finishTimer=setTimeout(()=>{if(training!==active)return;active.finishTimer=0;training=null;if(active.pr)finishPR();else finishMove(active.i);},240);
+    }
+  }else{
+    const early=active.value<57;QTE.finish(stage,early?'early':'late');$('#qte-label').textContent=early?'TOO SOON':'A LITTLE LATE';$('#qte-subtitle').textContent=early?'再稳一会儿':'松手晚了一点';$('#training-tip').textContent=early?'稍早了一点，再稳一会儿':'按得稍久了，下次看到金光就松手';
+  }
 }
 function finishPR() {
   if(state.prAttemptDay===state.day){prSheet();return;}

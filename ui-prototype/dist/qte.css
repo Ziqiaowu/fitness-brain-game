@@ -1,0 +1,33 @@
+/* Filter the clipped transparent frame, never the full rectangular stage or
+   the uncut image strip. The character remains the existing raster artwork. */
+.animated-training-stage[data-qte]>.sprite-actor .sprite-viewport{animation:none;transform:none}
+.animated-training-stage[data-qte="holding"]>.sprite-actor .sprite-viewport,
+.animated-training-stage[data-qte="success"]>.sprite-actor .sprite-viewport{
+  filter:drop-shadow(var(--qte-edge,.6px) 0 0 var(--qte-color,#f5f8f2))
+    drop-shadow(calc(0px - var(--qte-edge,.6px)) 0 0 var(--qte-color,#f5f8f2))
+    drop-shadow(0 var(--qte-edge,.6px) 0 var(--qte-color,#f5f8f2))
+    drop-shadow(0 calc(0px - var(--qte-edge,.6px)) 0 var(--qte-color,#f5f8f2))
+    drop-shadow(0 0 var(--qte-glow,1px) var(--qte-color,#f5f8f2));
+}
+.animated-training-stage[data-qte="success"]>.sprite-actor .sprite-viewport{animation:qte-success-outline 180ms ease-out both}
+.animated-training-stage[data-qte="early"]>.sprite-actor .sprite-viewport,
+.animated-training-stage[data-qte="late"]>.sprite-actor .sprite-viewport{filter:none}
+@keyframes qte-success-outline{
+  0%,18%{filter:drop-shadow(3.8px 0 0 #ffdb84) drop-shadow(-3.8px 0 0 #ffdb84) drop-shadow(0 3.8px 0 #ffdb84) drop-shadow(0 -3.8px 0 #ffdb84) drop-shadow(0 0 17px #ffd16c) brightness(1.12)}
+  100%{filter:drop-shadow(.5px 0 0 #ffd16c00) drop-shadow(-.5px 0 0 #ffd16c00) drop-shadow(0 .5px 0 #ffd16c00) drop-shadow(0 -.5px 0 #ffd16c00) drop-shadow(0 0 0 #ffd16c00) brightness(1)}
+}
+/* Leave a dedicated caption band so the QTE never covers a floor exercise. */
+.animated-training-stage>.sprite-actor{inset:0 0 42px;height:calc(100% - 42px)}
+.animated-training-stage .qte-cue{position:absolute;left:10px;right:10px;bottom:6px;z-index:6;display:grid;justify-items:center;gap:1px;pointer-events:none;color:#e7eee3;text-shadow:0 2px 3px #102b2d,0 0 8px #102b2d;line-height:1.25}
+.animated-training-stage .qte-cue strong{font-size:19px;letter-spacing:2px;font-weight:700}
+.animated-training-stage .qte-cue span{font-size:12px;letter-spacing:.4px}
+.animated-training-stage[data-qte-phase="release"] .qte-cue,
+.animated-training-stage[data-qte="success"] .qte-cue{color:#ffdc88}
+.animated-training-stage[data-qte-phase="late"] .qte-cue,
+.animated-training-stage[data-qte="late"] .qte-cue{color:#c2d0c6}
+.animated-training-stage .rep-count{top:10px;bottom:auto;right:12px;font-size:24px;line-height:1.15}
+.animated-training-stage .rep-count small{font-size:11px}
+.animated-training-stage .stage-bubble{max-width:calc(100% - 114px)}
+html[data-motion="off"] .animated-training-stage[data-qte="success"]>.sprite-actor .sprite-viewport{animation:none!important}
+@media(prefers-reduced-motion:reduce){.animated-training-stage[data-qte="success"]>.sprite-actor .sprite-viewport{animation:none!important}}
+@media(max-height:720px){.animated-training-stage .qte-cue strong{font-size:17px}.animated-training-stage .qte-cue span{font-size:11px}}

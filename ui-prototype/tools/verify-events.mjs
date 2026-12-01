@@ -83,6 +83,7 @@ async function holdOnce() {
   await pause(1210);
   await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await pause(80);
+  await waitFor('!training?.resolving', 'QTE success feedback finishes');
 }
 async function viewport(width) {
   await cdp('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: true });

@@ -37,7 +37,7 @@ try {
   if(!smoke) {
   for(const [name,file] of [['plan','02-plan-mobile'],['food','03-food-mobile'],['growth','04-growth-mobile']]) {await click(`[data-tab="${name}"]`);await shot(file);}
   await click('[data-tab="home"]');await click('[data-action="start-training"]');await click('#overlay [data-manual-move]');await shot('05-training-mobile');
-  async function holdOnce() {const p=await evaluate('(()=>{const r=document.querySelector("#hold-button").getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()');await cdp('Input.dispatchMouseEvent',{type:'mousePressed',...p,button:'left',clickCount:1});await sleep(1210);await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',...p,button:'left',clickCount:1});await sleep(70);}
+  async function holdOnce() {const p=await evaluate('(()=>{const r=document.querySelector("#hold-button").getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()');await cdp('Input.dispatchMouseEvent',{type:'mousePressed',...p,button:'left',clickCount:1});await sleep(1210);await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',...p,button:'left',clickCount:1});await sleep(70);for(let wait=0;wait<20&&await evaluate('!!training?.resolving');wait++)await sleep(25);}
   await holdOnce();await holdOnce();
   assert((await state()).skills[0]===40,'Manual timing completes and records skill');
   await click('[data-action="continue-training"]');await click('[data-auto-move="1"]');
