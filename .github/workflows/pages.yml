@@ -11,6 +11,7 @@ on:
       - 'ui-prototype/tools/test-sprites.mjs'
       - 'ui-prototype/tools/test-events.mjs'
       - 'ui-prototype/tools/test-qte.mjs'
+      - 'ui-prototype/tools/test-feedback.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -43,13 +44,15 @@ jobs:
           node --check ui-prototype/dist/event-runtime.js
           node --check ui-prototype/dist/actor.js
           node --check ui-prototype/dist/qte.js
+          node --check ui-prototype/dist/feedback.js
+          node --check ui-prototype/dist/feedback-ui.js
           node --check ui-prototype/dist/data/actor-sprites.js
           node --check ui-prototype/dist/scenes.js
           node --check ui-prototype/dist/scene-ui.js
           node --check ui-prototype/dist/data/exercise-muscles.js
           node --check ui-prototype/dist/data/muscle-map.js
       - name: Check game and sprite rules
-        run: node --test ui-prototype/tools/test-muscle-records.mjs ui-prototype/tools/test-plans.mjs ui-prototype/tools/test-training.mjs ui-prototype/tools/test-sprites.mjs ui-prototype/tools/test-events.mjs ui-prototype/tools/test-qte.mjs
+        run: node --test ui-prototype/tools/test-muscle-records.mjs ui-prototype/tools/test-plans.mjs ui-prototype/tools/test-training.mjs ui-prototype/tools/test-sprites.mjs ui-prototype/tools/test-events.mjs ui-prototype/tools/test-qte.mjs ui-prototype/tools/test-feedback.mjs
       - name: Check publishable files
         run: |
           test -s ui-prototype/dist/index.html
@@ -61,6 +64,7 @@ jobs:
           test -s ui-prototype/dist/scene-ui.css
           test -s ui-prototype/dist/events.css
           test -s ui-prototype/dist/qte.css
+          test -s ui-prototype/dist/feedback.css
           test -s ui-prototype/dist/assets/gym-interior-v2.webp
           test -s ui-prototype/dist/assets/recovery-garden.webp
           test -s ui-prototype/dist/assets/meal-kitchen.webp

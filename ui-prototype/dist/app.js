@@ -5,6 +5,7 @@ const STORAGE = 'fitness-brain-ui-v1';
 const ASSETS = window.UI_ASSETS || { gym: 'assets/gym-interior-v2.webp', athlete: 'assets/athlete.png', recovery: 'assets/recovery-garden.webp', kitchen: 'assets/meal-kitchen.webp' };
 const ACTOR = window.FitnessActor;
 const QTE = window.FitnessQTE;
+const FEEDBACK = window.FitnessFeedback;
 const SCENES = window.FitnessScenes;
 const MUSCLES = window.FitnessMuscles;
 const MUSCLE_UI = window.FitnessMuscleUI;
@@ -94,9 +95,11 @@ function openSheet(title, content) {
   $('#overlay').hidden = false; $('#app').inert = true;
   $('#overlay .sheet').focus();
   refreshSceneAnimations();
+  refreshFeedbackControls();
 }
 function closeOverlay() {
   pickerState=null;
+  FEEDBACK.stop();
   if (training) { cancelAnimationFrame(training.raf); clearTimeout(training.finishTimer); QTE.reset($('#overlay .training-stage')); training = null; }
   $('#overlay').hidden = true; $('#overlay').innerHTML = ''; $('#app').inert = false;
   refreshSceneAnimations();
@@ -117,7 +120,7 @@ function shareSheet() {
   openSheet('把好计划分享出去', `<p>每周 ${state.week.filter(day=>day==='train').length} 个训练日，包含每天的动作、顺序、组数、次数、负重与目标余力。</p><label class="form-label" for="share-code">计划分享码</label><textarea class="code-field" id="share-code" readonly>${escapeHTML(code)}</textarea><button class="primary" data-action="copy-share">复制分享码</button><p class="hint" style="margin-top:14px">朋友导入后先检查负重与余力，再保存。不同角色的能力不同，不宜直接照搬重量。分享码只包含计划，不包含身体数据、熟练度或存档。</p>`);
 }
 function importSheet() { openSheet('导入一份周计划', '<p>粘贴朋友的分享码，检查训练日与动作安排后再保存。也支持之前的 JN1 / JN2 分享码。</p><label class="form-label" for="import-code">计划分享码</label><textarea class="code-field" id="import-code" placeholder="粘贴 JN3-、JN2- 或 JN1- 开头的分享码" spellcheck="false" maxlength="10000"></textarea><button class="primary" data-action="apply-import">查看这份计划</button>'); }
-function settingsSheet() { openSheet('界面预览', `<p>这是一版可点选的 UI 原型，默认打开第 2 周的示例存档。场景采用 AI 背景与像素角色动画。</p>${motionSettings()}<h3>选择预览进度</h3><button class="option-card" data-stage="start"><span><strong>刚刚开始 · 第 1 周</strong><small>习惯与熟练度从 0 开始</small></span></button><button class="option-card" data-stage="week2"><span><strong>正在磨合 · 第 2 周</strong><small>体验训练、饮食与计划配置</small></span></button><button class="option-card" data-stage="auto"><span><strong>习惯成形 · 第 3 周</strong><small>体验日程托管与事件暂停</small></span></button><p class="hint">切换会重置这份原型的本地示例进度。</p><div class="settings-divider"></div><button class="secondary full" data-action="about">查看本版完成范围</button>`); }
+function settingsSheet() { openSheet('界面预览', `<p>这是一版可点选的 UI 原型，默认打开第 2 周的示例存档。场景采用 AI 背景与像素角色动画。</p>${motionSettings()}${feedbackSettings()}<h3>选择预览进度</h3><button class="option-card" data-stage="start"><span><strong>刚刚开始 · 第 1 周</strong><small>习惯与熟练度从 0 开始</small></span></button><button class="option-card" data-stage="week2"><span><strong>正在磨合 · 第 2 周</strong><small>体验训练、饮食与计划配置</small></span></button><button class="option-card" data-stage="auto"><span><strong>习惯成形 · 第 3 周</strong><small>体验日程托管与事件暂停</small></span></button><p class="hint">切换会重置这份原型的本地示例进度。</p><div class="settings-divider"></div><button class="secondary full" data-action="about">查看本版完成范围</button>`); }
 function aboutSheet() { openSheet('健身先健脑 · 负重与余力试玩', `<p>先把日常安排好，再慢慢变强。</p><p>本版可体验负重、次数、组数与 RIR 配置，短手操或自动做组的统一结算，每组记录与最近七天肌群台账。还包括周计划分享、饮食、补剂和动态 PR 挑战。每个训练日可从 12 个动作中自选 1～5 个，调整顺序并分享。动作完成后显示主练、辅助肌群图，每天可查看实际训练记录。</p><p>本版有健身房、恢复庭院和备餐厨房，支持光影、微雨、落叶和 12 种训练动作动画；按住按钮时角色随节奏运动。场景与角色帧均采用 AI 像素图片，人物通过切换图片帧播放，尚非真实 3D。新增三档事件、每日时间与局部恢复：谨慎 1%、均衡 2%、激进 6% 均为游戏事件概率。身体成长计算、完整四周模拟与严重结局剧情将在后续接入。</p><p class="hint">示例营养和游戏参数仅用于界面验证，不是现实训练处方。交互进度保存在当前浏览器。</p><div class="muscle-credits"><h3>开放数据与素材</h3><p>动作分类：<a href="https://github.com/yuhonas/free-exercise-db/tree/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5" target="_blank" rel="noopener noreferrer">free-exercise-db</a> · Unlicense。中文标签与组数规则为本游戏整理。</p><p>人体图：<a href="https://github.com/Jsplice/MuscleMap/tree/170cfacda79376dd59ac0cf2f7dfab8ff9f4443a" target="_blank" rel="noopener noreferrer">MuscleMap</a> · MIT · © 2026 Jsplice / MuscleMap contributors。固定版本的完整许可证随游戏发布。</p></div><button class="primary" data-action="close">回到健身房</button>`); }
 function prTarget() {
   const id=EXERCISES[1].id, profile=TRAINING.profile(id);
@@ -183,6 +186,7 @@ function startTraining(pr=false) {
   prepareMove(i);
 }
 function showTraining(i,pr=false) {
+  FEEDBACK.stop();
   clearTimeout(toastTimer); $('#toast').classList.remove('visible');
   if ($('#overlay').hidden) lastFocus = document.activeElement;
   if(training){cancelAnimationFrame(training.raf);clearTimeout(training.finishTimer);}
@@ -205,6 +209,7 @@ function paintHold(value) {
   $('.timing-tick').style.left=value+'%';$('.timing-meter').setAttribute('aria-valuenow',Math.round(value));
   ACTOR.setProgress($('#overlay .sprite-actor'),Math.min(1,value/68));
   const sample=QTE.update($('#overlay .training-stage'),value);
+  FEEDBACK.update(value);
   const cue=sample.phase==='release'?['RELEASE','现在松手']:sample.phase==='late'?['TOO LATE','已经按过头了']:['HOLD',value<31?'稳住，继续按住':'接近了，留意金光'];
   $('#qte-label').textContent=cue[0];$('#qte-subtitle').textContent=cue[1];
   $('.timing-meter').setAttribute('aria-valuetext',cue[1]);
@@ -214,6 +219,7 @@ function beginHold(pointerId=null,keyCode=null) {
   training.pressed=true;training.pointerId=pointerId;training.keyCode=keyCode;training.inputSource=pointerId===null?'keyboard':'pointer';training.start=performance.now();training.value=0;
   $('#hold-button').classList.add('pressed');$('#hold-button').setAttribute('aria-pressed','true');$('#hold-button').textContent='稳住…金光亮起时松手';
   $('#training-tip').textContent='看轮廓金光，找准松手时机';
+  FEEDBACK.begin();
   QTE.begin($('#overlay .training-stage'));paintHold(0);
   const active=training;
   const tick=now=>{if(training!==active||!active.pressed)return;paintHold(Math.min(100,(now-active.start)/18));if(active.value===100){releaseHold(false);return;}active.raf=requestAnimationFrame(tick);};
@@ -228,8 +234,9 @@ function releaseHold(cancelled) {
   active.pressed=false;active.pointerId=null;active.inputSource=null;active.keyCode=null;
   hold.classList.remove('pressed');hold.setAttribute('aria-pressed','false');hold.textContent='按住 · 稳住';
   ACTOR.setProgress($('#overlay .sprite-actor'),null);
-  if(cancelled){QTE.finish(stage,'cancel');$('#qte-label').textContent='READY';$('#qte-subtitle').textContent='随时再来';$('.timing-meter').setAttribute('aria-valuetext','已取消，准备重新开始');$('#training-tip').textContent='已暂停，这次操作不计入结果';return;}
+  if(cancelled){FEEDBACK.finish('cancel');QTE.finish(stage,'cancel');$('#qte-label').textContent='READY';$('#qte-subtitle').textContent='随时再来';$('.timing-meter').setAttribute('aria-valuetext','已取消，准备重新开始');$('#training-tip').textContent='已暂停，这次操作不计入结果';return;}
   if(active.value>=57 && active.value<=79) {
+    FEEDBACK.finish('success');
     ACTOR.setProgress($('#overlay .sprite-actor'),1);QTE.finish(stage,'success');
     active.rep++;$('#rep-number').textContent=active.rep;$('#qte-label').textContent='PERFECT';$('#qte-subtitle').textContent='稳稳拿下！';$('#training-tip').textContent='精准松手，节奏正好';
     if(active.rep>=(active.pr?1:2)){
@@ -239,7 +246,7 @@ function releaseHold(cancelled) {
       active.finishTimer=setTimeout(()=>{if(training!==active)return;active.finishTimer=0;training=null;if(active.pr)finishPR();else finishMove(active.i);},240);
     }
   }else{
-    const early=active.value<57;QTE.finish(stage,early?'early':'late');$('#qte-label').textContent=early?'TOO SOON':'A LITTLE LATE';$('#qte-subtitle').textContent=early?'再稳一会儿':'松手晚了一点';$('#training-tip').textContent=early?'稍早了一点，再稳一会儿':'按得稍久了，下次看到金光就松手';
+    const early=active.value<57;FEEDBACK.finish(early?'early':'late');QTE.finish(stage,early?'early':'late');$('#qte-label').textContent=early?'TOO SOON':'A LITTLE LATE';$('#qte-subtitle').textContent=early?'再稳一会儿':'松手晚了一点';$('#training-tip').textContent=early?'稍早了一点，再稳一会儿':'按得稍久了，下次看到金光就松手';
   }
 }
 function finishPR() {
@@ -281,7 +288,7 @@ async function action(name) {
   switch(name){
     case 'close': closeOverlay(); break;
     case 'about': aboutSheet(); break;
-    case 'settings': settingsSheet(); break;
+    case 'settings': FEEDBACK.unlock();settingsSheet(); break;
     case 'scene-gallery': openSceneGallery(todayTrain()?'gym':'recovery'); break;
     case 'budget': budgetSheet(); break;
     case 'habit': habitSheet(); break;
@@ -294,7 +301,7 @@ async function action(name) {
     case 'share': shareSheet(); break;
     case 'import': importSheet(); break;
     case 'pr': prSheet(); break;
-    case 'start-pr': startTraining(true); break;
+    case 'start-pr': FEEDBACK.unlock();startTraining(true); break;
     case 'start-training': case 'continue-training': startTraining(); break;
     case 'complete-training': completeTraining(); break;
     case 'leave-training': closeOverlay(); toast('练习已暂停，已完成动作会保留'); break;
@@ -336,8 +343,10 @@ async function action(name) {
 document.addEventListener('click', e=>{
   const el=e.target.closest('button'); if(!el||el.disabled)return;
   if(el.dataset.motionSetting){setSceneMotion(el.dataset.motionSetting);return;}
+  if(el.dataset.feedbackToggle){toggleFeedbackPreference(el.dataset.feedbackToggle);return;}
+  if(el.hasAttribute('data-feedback-preview')){previewFeedback();return;}
   if(el.dataset.sceneChoice){openSceneGallery(el.dataset.sceneChoice);return;}
-  if(el.dataset.tab){tab=el.dataset.tab;render();return;}
+  if(el.dataset.tab){FEEDBACK.stop();tab=el.dataset.tab;render();return;}
   if(el.dataset.action){action(el.dataset.action);return;}
   if(el.dataset.day!==undefined){selectedDay=Number(el.dataset.day);render(true);return;}
   if(el.dataset.planType){if(planDayLocked(selectedDay))return;draftPlan[selectedDay]=el.dataset.planType;render(true);return;}
@@ -360,11 +369,11 @@ document.addEventListener('click', e=>{
   if(el.dataset.eventChoice){chooseEventOption(el.dataset.eventChoice);return;}
   if(el.dataset.autoMove!==undefined){beginPreparedMove(Number(el.dataset.autoMove),'auto');return;}
   if(el.dataset.exercise!==undefined){exerciseSheet(Number(el.dataset.exercise));return;}
-  if(el.dataset.manualMove!==undefined){beginPreparedMove(Number(el.dataset.manualMove),'manual');return;}
+  if(el.dataset.manualMove!==undefined){FEEDBACK.unlock();beginPreparedMove(Number(el.dataset.manualMove),'manual');return;}
   if(el.dataset.autoEvent){closeOverlay();tab='plan';render();if(el.dataset.autoEvent==='coach')toast('新动作练习将在后续可玩 Demo 中接入');return;}
   if(el.dataset.stage){state=freshState();state.demoStage=el.dataset.stage;if(el.dataset.stage==='start'){Object.assign(state,{day:1,money:1000,fatigue:0,habit:0,skills:EXERCISES.map(()=>0),planHits:0});}if(el.dataset.stage==='auto'){Object.assign(state,{day:15,money:780,fatigue:12,habit:64,skills:EXERCISES.map((_,i)=>[60,80,60][i]||0),eventSeen:true,endings:['habit']});}resetPlanDraft();save();closeOverlay();tab='home';render();toast('已载入新的示例进度');}
 });
-document.addEventListener('input',e=>{if(e.target.id==='exercise-search'&&pickerState){pickerState.query=e.target.value;updateExercisePicker();}if(['session-load','session-reps','session-rir'].includes(e.target.id))updateWorkoutPreview();});
+document.addEventListener('input',e=>{if(e.target.id==='feedback-volume'){FEEDBACK.setPreference('volume',Number(e.target.value)/100);refreshFeedbackControls();return;}if(e.target.id==='exercise-search'&&pickerState){pickerState.query=e.target.value;updateExercisePicker();}if(['session-load','session-reps','session-rir'].includes(e.target.id))updateWorkoutPreview();});
 document.addEventListener('change',e=>{if(['session-load','session-reps','session-rir'].includes(e.target.id))updateWorkoutPreview();});
 $('#overlay').addEventListener('click',e=>{if(e.target.id==='overlay'&&!training)closeOverlay();});
 document.addEventListener('keydown',e=>{

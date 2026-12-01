@@ -12,6 +12,7 @@
 
 - 首页开始训练：先设置本次负重、次数和目标余力；两次节奏按压代表动作练习，熟练后可自动做组，数值收益相同。每个动作按实际完成组数结算刺激游戏分和疲劳。
 - 手操反馈：按住时，人物透明轮廓从细白光逐渐变厚、变金；进入判定区显示“现在松手”，精准松手短闪并显示 PERFECT，过晚则收暗。普通动作和 PR 共用反馈；最后一拍保留 240ms 展示后结算。触屏、鼠标、空格和 Enter 均可操作，取消或失焦不记这一拍。
+- 声音与震动：起按轻点、进入金区清脆提示、成功上扬双音、失误低音；金区提示每拍只播放一次。右上设置提供独立开关、音量及试播，默认开启、音量 35%，只有玩家操作后才启用声音。偏好独立保存，切换角色示例不会重置。
 - 动画：训练日健身房、恢复日庭院、饮食页厨房。12 个动作分别使用 AI 生成的透明像素帧图，按住按钮时角色随节奏运动，动作详情可预览；完成与恢复有对应反馈场景。
 - 首页点击动作可看主练、辅助肌群及人体前后图；动作完成后显示对应肌群，今日肌群仅汇总已完成动作。
 - 每日回顾区分常规组数、PR 次数和代偿提醒；结束今天后，成长页可以查看上一天的记录。
@@ -75,3 +76,7 @@
 `node --test tools/test-sprites.mjs` 检查图集、切帧和播放状态；`node tools/verify-scenes.mjs` 在浏览器验证真实图片解码、帧变化、移动布局和既有训练结算。运行根目录 `py tools/build_ui_html.py` 生成内嵌全部图片的离线 HTML。
 
 `dist/qte.js` / `qte.css` 只负责手操光效，沿已裁切像素图片的透明轮廓添加 CSS 描边。保留原有 1.8 秒节奏、1.026–1.422 秒成功区间及训练数值，不新增增益。关闭动态或系统减少动态时取消成功闪烁，仍保留随输入变化的轮廓和文字提示。`node --test tools/test-qte.mjs` 验证光效状态；`node tools/verify-qte.mjs` 验证触控、键盘、取消、最终反馈结算和手机布局，支持通过 `FITNESS_UI_URL` 验证断网离线 HTML。
+
+`dist/feedback.js` 用 Web Audio 合成短音效，通过 `navigator.vibrate()` 请求短震动；`feedback-ui.js` / `feedback.css` 提供设置。无需下载音频，离线 HTML 同样可用；没有麦克风或录音权限。取消、切页、后台及音频中断会清理未结束效果，不在恢复时补播。API 缺失或被拒绝时仍正常训练，声音与震动不改变结算。
+
+截至 2026-12-01，Android Chrome 提供网页震动接口，iPhone Safari 不支持；即便接口存在，也无法据此确认手机马达或系统允许震动。兼容性见 [MDN Vibration API](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/vibrate#browser_compatibility)，声音交互启动规则见 [MDN Web Audio best practices](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Best_practices#autoplay_policy)。`node --test tools/test-feedback.mjs` 验证幂等、取消、异步恢复与降级；`node tools/verify-feedback.mjs` 验证真实音频上下文及触控接入，震动请求使用明确测试替身，不等于手机真机马达验收。
