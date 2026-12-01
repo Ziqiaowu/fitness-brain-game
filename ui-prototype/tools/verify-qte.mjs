@@ -213,6 +213,9 @@ try {
     if(message.method==='Runtime.exceptionThrown')errors.push(message.params.exceptionDetails.exception?.description||message.params.exceptionDetails.text);
   });
   await cdp('Page.enable'); await cdp('Runtime.enable');
+  // Test both motion modes explicitly, independent of the host OS preference.
+  // The reduced-motion scenario below switches this override to reduce.
+  await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
   if(offline){await cdp('Network.enable');await cdp('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});}
   await viewport(390); await cdp('Page.navigate',{url:targetUrl});
   await waitFor(`!!window.FitnessQTE && !!document.querySelector('.scene') && typeof state!=='undefined'`, 'QTE-enabled game');

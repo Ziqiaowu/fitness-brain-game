@@ -1,0 +1,20 @@
+.chapter-card{margin:16px 0;padding:16px;border:1px solid #718a72;background:linear-gradient(130deg,#29453d,#1c3335)}
+.chapter-card p{margin:8px 0;line-height:1.65}.chapter-card .card-heading{gap:10px;align-items:start}
+.chapter-card .card-heading h3{font-size:17px}.chapter-card button{min-height:44px}
+.cycle-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.cycle-options button{min-height:56px;background:#23413e;border:1px solid #547368;color:var(--ink);padding:8px 4px;font-size:13px;line-height:1.5}
+.cycle-options button.selected{color:var(--gold);border-color:var(--gold);background:#3a5145}
+.cycle-options small{display:block;font-size:11px;color:var(--muted)}
+.cycle-note{line-height:1.7;color:var(--muted);font-size:13px}.cycle-note strong{color:var(--gold)}
+.cycle-advice{padding-left:20px;line-height:1.85}.cycle-advice li{margin:7px 0}
+.week-history{display:grid;gap:10px}.week-history article{padding:12px;border:1px solid var(--line);background:#193536}
+.week-history h4{margin:0 0 7px;color:var(--gold)}.week-history p{margin:5px 0;font-size:13px;line-height:1.7}
+.cycle-stat-note{margin:6px 0;font-size:12px;line-height:1.6;color:var(--muted)}
+.cycle-progress{height:6px;background:#112b2d;margin:12px 0;overflow:hidden}.cycle-progress i{display:block;height:100%;background:var(--gold)}
+.ending-story{padding:14px 0;line-height:1.8}.ending-story .success-emblem{margin:8px auto 22px}
+.save-field{width:100%;min-height:130px;resize:vertical;background:#0e292b;color:var(--ink);border:1px solid var(--line);padding:12px;word-break:break-all}
+#music-volume{display:block;width:100%;min-height:44px;margin:5px 0;accent-color:var(--gold)}
+.music-settings .feedback-volume-label{margin-top:18px}.music-track-list .option-card{min-height:64px}
+.cycle-pill{display:inline-block;padding:4px 8px;border:1px solid var(--line);font-size:12px;color:var(--mint);margin:3px 5px 3px 0}
+.life-event .option-card small{white-space:normal;line-height:1.7}.cycle-alert{border-left:3px solid var(--gold);padding:10px 12px;background:#324339;line-height:1.8}
+@media(max-width:350px){.chapter-card{padding:12px}.cycle-options{gap:5px}.cycle-options button{font-size:12px}.stage-report .stat-grid .stat-item b{font-size:24px}}

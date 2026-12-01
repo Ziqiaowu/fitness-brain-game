@@ -61,6 +61,9 @@ const digest = () => evaluate('JSON.stringify([state.trainingRecords,state.fatig
 // Wrap real Web Audio nodes; only vibration hardware is stubbed. This checks
 // scheduling and browser activation, not physical speakers or a phone motor.
 const instrumentation = `(()=>{
+  // This suite isolates the short QTE cues; full-scene music is exercised by
+  // verify-music.mjs, using its own independently controlled audio context.
+  try{localStorage.setItem('fitness-brain-music-v1',JSON.stringify({enabled:false,volume:.28}));}catch{}
   const q=window.__feedbackQA={contexts:[],nodes:[],gains:[],vibrations:[],parameterEvents:[],createdAt:0};
   const Native=window.AudioContext||window.webkitAudioContext;
   if(Native){

@@ -77,7 +77,7 @@
     const train = options.train !== false;
     const done = Boolean(options.done);
     const place = train ? 'gym' : 'garden';
-    const weather = weatherForDay(options.day);
+    const weather = options.weather ? weatherName(options.weather) : weatherForDay(options.day);
     const time = done ? 'evening' : 'day';
     const placeLabel = train ? (options.gym ? '楼下健身房' : '社区健身房') : '恢复庭院';
     const sceneLabel = placeLabel + '，' + WEATHER_LABELS[weather] + (done ? '，柔和傍晚' : '');
@@ -88,7 +88,7 @@
       '<div class="scene-floor" aria-hidden="true"></div>' + ambient({ weather, kind: place }) +
       '<div class="scene-actor' + (train ? '' : ' scene-actor-walking') + '">' +
       actor(train ? 'idle' : 'walk', train ? '在健身房稍作准备的像素角色' : '在庭院轻松散步的像素角色') + '</div>' +
-      '<div class="scene-top"><div class="chapter-label"><small>CHAPTER 01</small>把开始，变成日常</div>' +
+      '<div class="scene-top"><div class="chapter-label"><small>CHAPTER ' + String(Math.max(1,Math.floor(Number(options.chapter)||1))).padStart(2,'0') + '</small>把开始，变成日常</div>' +
       '<button class="scene-label" data-action="' + (train ? 'gym' : 'scene-gallery') + '">' + escape(placeLabel) + '</button></div>' +
       '<p class="scene-context">' + context + '</p>' +
       '<button class="scene-pin" data-action="event" aria-label="查看教练提醒"><span aria-hidden="true">!</span></button>' +
@@ -102,7 +102,7 @@
     const place = placeKind(variant);
     const key = { gym: 'gym', kitchen: 'kitchen', garden: 'recovery' }[place];
     const mode = { gym: 'idle', meal: 'meal', recovery: 'rest', success: 'success' }[variant];
-    const weather = weatherForDay(options.day);
+    const weather = options.weather ? weatherName(options.weather) : weatherForDay(options.day);
     const label = options.label || { gym: '暖灯下的健身房', meal: '厨房里，一餐慢慢准备好', recovery: '庭院里，给今天留一点空闲', success: '完成今天的练习，轻轻庆祝' }[variant];
     return '<figure class="mini-scene scene-mini-' + variant + '" data-scene-kind="' + place +
       '" data-weather="' + weather + '" data-scene-time="' + (variant === 'success' ? 'evening' : 'day') +

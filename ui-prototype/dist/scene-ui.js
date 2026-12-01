@@ -35,7 +35,7 @@ function sceneGalleryMarkup() {
 }
 function openSceneGallery(kind='gym') {
   if(['gym','recovery','meal'].includes(kind))galleryScene=kind;
-  openSheet('把日常，过得有声有色',sceneGalleryMarkup());
+  openSheet('把日常，过得有声有色',sceneGalleryMarkup(),galleryScene==='meal'?'food':galleryScene);
 }
 function movementScene(exercise,mode='preview') {
   return `<div class="movement-preview" aria-label="${escapeHTML(exercise.nameZh)}的游戏动画"><img src="${ASSETS.gym}" alt="" decoding="async">${SCENES.ambient({kind:'gym',weather:'sunny'})}${ACTOR.markup({exerciseId:exercise.id,mode,label:exercise.nameZh+'像素动画'})}<span class="movement-preview-label">${escapeHTML(exercise.shortName)} · 动作预览</span></div>`;

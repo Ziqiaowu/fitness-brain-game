@@ -35,6 +35,7 @@ function currentEventOffer(){
   const selected=state.eventState.daily.selected;
   if(selected)return {...EVENT_COPY[selected.eventId],eventId:selected.eventId,exerciseId:selected.exerciseId};
   if(state.done||!todayTrain()||state.eventState.daily.suppressed)return null;
+  if(state.campaign&&!state.campaign.legacy&&state.day>state.campaign.startDay&&eventApi().roll(state.eventState.seed,state.day,'offer','frequency')>.55)return null;
   const candidates=todayIndices().filter(i=>!state.finishedMoves.includes(i)&&!eventMoveRestricted(EXERCISES[i].id));
   if(!candidates.length)return null;
   const cached=state.eventState.daily.offer;
@@ -47,10 +48,10 @@ function currentEventOffer(){
   state.eventState.daily.offer=offer;save();
   return {...EVENT_COPY[eventId],...offer};
 }
-function eventMealAffordable(){return state.money-MEALS[state.meal].price>=(6-dayIndex())*35;}
+function eventMealAffordable(){return state.money-campaignDayPrice()>=(6-dayIndex())*35;}
 function eventMealGate(){if(eventMealAffordable())return true;eventTimeSheet('当前餐食会挤占后续基础餐费。先选一份买得起的餐食，再安排训练时间。');return false;}
 function eventRemainingMinutes(){initializeEventState();return eventApi().remainingMinutes(state.eventState,state.meal);}
-function eventCommuteCost(){return Object.hasOwn(state.eventState.daily.spending,'commute')?0:eventApi().BUDGET.commute[state.gym?1:0];}
+function eventCommuteCost(){return Object.hasOwn(state.eventState.daily.spending,'commute')?0:(eventApi().BUDGET.commute[state.gym?1:0]+campaignCommuteExtra());}
 function eventTrainingIndices(){initializeEventState();return todayIndices().filter(i=>!eventMoveRestricted(EXERCISES[i].id));}
 function eventPlanLocked(){return !!currentEventSelection();}
 function eventCostForMove(i,p){
@@ -79,6 +80,7 @@ function eventTimeSheet(message=''){
 function eventRecoverySheet(){openSheet('这块肌群，今天先休息',`${eventStatusPanel()}<p>可以继续不涉及恢复肌群的动作。恢复不清空力量和熟练度，也不补记训练组数。</p><button class="primary" data-action="continue-training">看看其他可练动作</button><button class="secondary full" data-action="end-recovery">剩余安排改为恢复</button><button class="text-button full" data-action="close">返回安排</button>`);}
 function eventTrainingGate(i,p){
   initializeEventState();if(!EXERCISES[i]||!p)return false;
+  if(!campaignTrainingGate())return false;
   if(!eventMealGate())return false;
   const id=EXERCISES[i].id;
   if(eventMoveRestricted(id)){eventRecoverySheet();return false;}
@@ -134,7 +136,7 @@ function settleEventMove(i,result){
     html:`<section class="event-result ${out.hurt?'event-result-hurt':''}"><h3>${headline}</h3><p>${details}</p><small>事件判定已保存 · 本次概率 ${Math.round(out.risk*100)}%${out.extraFatigue?' · 事件额外疲劳 +3':''}${extra?' · 额外挑战 5 分钟':''}</small></section>`};
 }
 function eventPrGate(){
-  initializeEventState();if(!eventMealGate())return false;if(state.prAttemptDay===state.day){prSheet();return false;}
+  initializeEventState();if(!campaignTrainingGate()||!eventMealGate())return false;if(state.prAttemptDay===state.day){prSheet();return false;}
   if(eventMoveRestricted(EXERCISES[1].id)){eventRecoverySheet();return false;}
   const cost=eventCommuteCost()+eventApi().BUDGET.pr;
   if(cost>eventRemainingMinutes()){eventTimeSheet(`PR 和通勤共需 ${cost} 分钟，当前时间不足。`);return false;}
@@ -144,7 +146,7 @@ function settleEventPr(){return eventSpendEntries([['commute',eventCommuteCost()
 function finishEventDay(){state.eventState=eventApi().finishRecoveryDay(state.eventState,{day:state.day,train:todayTrain()});}
 function eventChangeMeal(i){
   initializeEventState();if(!Number.isInteger(i)||!MEALS[i])return false;
-  if(state.money-MEALS[i].price<(6-dayIndex())*35){toast('这份餐食会挤占后续基础餐费，请保留预算。');return false;}
+  if(state.money-MEALS[i].price-PORTIONS[state.campaign?.portion??1].price<(6-dayIndex())*35){toast('这份餐食会挤占后续基础餐费，请保留预算。');return false;}
   if(eventApi().spentMinutes(state.eventState)+eventApi().BUDGET.mealReservation[i]>eventApi().BUDGET.dailyMinutes&&i!==state.meal){toast('今天剩余时间不够这份餐食；请保留省时方案。');return false;}
   return true;
 }

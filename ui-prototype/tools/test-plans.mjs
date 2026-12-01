@@ -345,7 +345,7 @@ function uiFixture() {
     dayIndex: () => 0, $: selector => ui.fields[selector] || null, CSS: { escape: value => value },
     escapeHTML: value => String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character])),
     openSheet: (title, content) => { ui.sheet = { title, content }; }, closeOverlay: () => { ui.sheet = null; },
-    render: () => {}, toast: value => ui.toasts.push(value), head: () => '', autoReady: () => false, plannedSkillsReady: () => false });
+    render: () => {}, toast: value => ui.toasts.push(value), head: () => '', campaignPlanAdvice: () => '', autoReady: () => false, plannedSkillsReady: () => false });
   vm.runInContext(planUiCode, context, { filename: 'plan-ui.js' });
   context.resetPlanDraft();
   return { ...result, state, ui };
