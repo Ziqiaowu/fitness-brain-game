@@ -49,8 +49,8 @@ async function touchEnd() { await cdp('Input.dispatchTouchEvent', { type:'touchE
 async function tap(selector) { await touchStart(selector); await touchEnd(); await pause(70); }
 async function hold(milliseconds = 1210) { await touchStart(); await pause(milliseconds); await touchEnd(); }
 async function manual() {
-  await evaluate(`closeOverlay();pendingTraining=null;state=freshState();state.exercisePlan[0]=['machine_chest_press'];state.prescriptionPlan[0].machine_chest_press={sets:2,reps:8,load:20,rir:2};state.eventState=FitnessEvents.createState('ui-regression',state.day);resetPlanDraft();selectedDay=dayIndex();tab='home';save();render();`);
-  await click('[data-action="start-training"]'); await evaluate(`document.querySelector('[data-event-choice="balanced"]')?.click()`);await pause(220);await tap('[data-manual-move]');await pause(230);
+  await evaluate(`closeOverlay();pendingTraining=null;state=freshState();state.skills=EXERCISES.map(()=>0);state.exercisePlan[0]=['machine_chest_press'];state.prescriptionPlan[0].machine_chest_press={sets:2,reps:8,load:20,rir:2};state.eventState=FitnessEvents.createState('ui-regression',state.day);resetPlanDraft();selectedDay=dayIndex();tab='home';save();render();weeklyResolveLife();startTraining();`);
+  await evaluate(`document.querySelector('[data-event-choice="balanced"]')?.click()`);await pause(220);await tap('[data-manual-move]');await pause(230);
 }
 async function prefs(sound = true, haptics = true, volume = .35) { await evaluate(`FitnessFeedback.stop();FitnessFeedback.setPreference('sound',${sound});FitnessFeedback.setPreference('haptics',${haptics});FitnessFeedback.setPreference('volume',${volume});`); }
 async function clearLog() { await evaluate(`__feedbackQA.vibrations=[];__feedbackQA.parameterEvents=[];__feedbackQA.createdAt=__feedbackQA.nodes.length;`); }

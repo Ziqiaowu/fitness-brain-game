@@ -42,7 +42,7 @@ try {
     await evaluate('closeOverlay()');await equal('FitnessMusic.status().scene','gym','Closing a contextual sheet restores page music');
   });
   await scenario('ducking and lifecycle pause',async()=>{
-    await evaluate(`closeOverlay();pendingTraining=null;state=freshState();state.exercisePlan[0]=['machine_chest_press'];state.eventState=FitnessEvents.createState('music-qte',state.day);resetPlanDraft();tab='home';render();startTraining();document.querySelector('[data-event-choice="balanced"]')?.click()`);
+    await evaluate(`closeOverlay();pendingTraining=null;state=freshState();state.skills=EXERCISES.map(()=>0);state.exercisePlan[0]=['machine_chest_press'];state.eventState=FitnessEvents.createState('music-qte',state.day);resetPlanDraft();tab='home';render();weeklyResolveLife();startTraining();document.querySelector('[data-event-choice="balanced"]')?.click()`);
     await tap('[data-manual-move]');await equal('FitnessMusic.status().scene','training','Manual exercise screen selects training music');
     const p=await evaluate(`(()=>{const e=document.querySelector('#hold-button');e.scrollIntoView({block:'center',behavior:'instant'});const r=e.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()`);
     await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...p,id:1,force:1}]});await pause(100);
@@ -61,6 +61,13 @@ try {
     await tap('[data-tab="plan"]');await waitFor('FitnessMusic.status().playing','music resumes after next touch');
     await evaluate('window.dispatchEvent(new Event("blur"))');await equal('FitnessMusic.status().activeVoices',0,'Window blur releases all music voices');
     await tap('[data-tab="food"]');await waitFor('FitnessMusic.status().playing','music recovers after blur');
+  });
+  await scenario('automatic weekly exercises route training music',async()=>{
+    await evaluate(`startNewCampaign(0);state.skills=EXERCISES.map(()=>20);initializeWeeklyState();resetPlanDraft();render();weeklyStart();void 0`);
+    await waitFor('FitnessMusic.status().scene==="training"','automatic exercise soundtrack');
+    await check(evaluate('weeklyExecuting()&&!training'),'Weekly automation selects training music without opening manual training');
+    await evaluate('weeklyPause()');
+    await equal('FitnessMusic.status().scene','gym','Pausing weekly execution restores the gym soundtrack');
   });
   await scenario('independent controls and mobile layout',async()=>{
     await tap('[data-action="settings"]');
@@ -83,7 +90,7 @@ try {
     const script=await cdp('Page.addScriptToEvaluateOnNewDocument',{source:'window.AudioContext=undefined;window.webkitAudioContext=undefined'});
     await cdp('Page.reload');await waitFor('!!window.FitnessMusic','no-audio fixture');
     await equal('FitnessMusic.capabilities().audio',false,'Unavailable Web Audio is detected');
-    await tap('[data-tab="food"]');await check(evaluate('document.querySelector("#view").textContent.includes("今日预计摄入")'),'Game remains navigable without audio APIs');
+    await tap('[data-tab="food"]');await check(evaluate('document.querySelector("#view").textContent.includes("七天饮食与作息")'),'Game remains navigable without audio APIs');
     await equal('FitnessMusic.status().playing',false,'Unsupported browser never pretends to play music');
     await cdp('Page.removeScriptToEvaluateOnNewDocument',{identifier:script.identifier});
   });

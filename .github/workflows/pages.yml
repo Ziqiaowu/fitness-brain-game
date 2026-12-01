@@ -16,6 +16,9 @@ on:
       - 'ui-prototype/tools/test-growth.mjs'
       - 'ui-prototype/tools/test-music.mjs'
       - 'ui-prototype/tools/test-world.mjs'
+      - 'ui-prototype/tools/test-weekly-plan.mjs'
+      - 'ui-prototype/tools/test-pr.mjs'
+      - 'ui-prototype/tools/test-pr-ui.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -55,6 +58,11 @@ jobs:
           node --check ui-prototype/dist/growth.js
           node --check ui-prototype/dist/world.js
           node --check ui-prototype/dist/cycle-ui.js
+          node --check ui-prototype/dist/weekly-plan.js
+          node --check ui-prototype/dist/weekly-plan-ui.js
+          node --check ui-prototype/dist/weekly-runtime.js
+          node --check ui-prototype/dist/pr.js
+          node --check ui-prototype/dist/pr-ui.js
           node --check ui-prototype/dist/data/actor-sprites.js
           node --check ui-prototype/dist/scenes.js
           node --check ui-prototype/dist/scene-ui.js
@@ -75,6 +83,7 @@ jobs:
           test -s ui-prototype/dist/qte.css
           test -s ui-prototype/dist/feedback.css
           test -s ui-prototype/dist/cycle.css
+          test -s ui-prototype/dist/weekly.css
           test -s ui-prototype/dist/growth-sources.html
           test -s ui-prototype/dist/chapter-design.html
           test -s ui-prototype/dist/assets/gym-interior-v2.webp

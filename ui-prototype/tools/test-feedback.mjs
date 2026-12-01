@@ -101,3 +101,19 @@ test('OS audio interruptions discard scheduled note tails before a later resume'
   f.audio().state='running';f.audio().onStateChange();assert.equal(f.calls.oscillators.length,count);
   f.api.begin();assert.equal(f.calls.contexts,1);assert.equal(f.calls.oscillators.length,count+1);
 });
+
+test('PR gold cues use the captured narrow window rather than ordinary-action timing',()=>{
+  const f=fixture(),timing={start:66.5,center:68,end:69.5,durationMs:650};
+  f.api.begin(timing);timing.start=0;
+  f.api.update(57);f.api.update(66.49);assert.deepEqual(f.calls.vibrations,[12]);
+  f.api.update(66.5);f.api.update(68);f.api.update(69.5);assert.deepEqual(f.calls.vibrations,[12,15]);
+  f.api.finish('success');assert.deepEqual(f.calls.vibrations.at(-1),[20,30,30]);
+  f.api.begin({start:66.5,end:69.5});f.api.update(66);f.api.update(70);f.api.update(68);
+  assert.equal(f.calls.vibrations.at(-1),12,'Skipping over a tiny target cannot play a late false gold cue');
+});
+
+test('cancel and the next ordinary hold discard a prior PR sound window',()=>{
+  const f=fixture();f.api.begin({start:66.5,end:69.5});f.api.stop();
+  f.api.begin();assert.equal(f.api.update(57),true);
+  f.api.stop();f.api.begin({start:90,end:10});assert.equal(f.api.update(57),true,'Invalid input falls back to the normal window');
+});

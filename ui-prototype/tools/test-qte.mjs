@@ -48,3 +48,25 @@ test('cancel, reset and invalid outcomes fully remove stale outlines and phase',
 test('standalone module needs no document, performance or animation scheduler',()=>{
   const context=vm.createContext({});vm.runInContext(code,context);assert.equal(context.FitnessQTE.sample(68).phase,'release');
 });
+
+test('dynamic narrow windows drive visual phases and retain the same clear edge feedback',()=>{
+  const {api,stage,values}=fixture(),timing={start:66.5,center:68,end:69.5,durationMs:650};
+  api.begin(stage,timing);assert.equal(stage.dataset.qtePhase,'hold');
+  assert.equal(api.update(stage,65,timing).phase,'hold');
+  assert.equal(api.update(stage,66.5,timing).phase,'release');
+  assert.match(values.get('--qte-color'),/255,205,83/);
+  assert.equal(api.update(stage,69.5,timing).phase,'release');
+  assert.equal(api.update(stage,69.501,timing).phase,'late');
+  api.finish(stage,'success',timing);assert.equal(stage.dataset.qte,'success');assert.equal(values.get('--qte-edge'),'3.8px');
+  assert.equal(api.sample(65).phase,'release','Ordinary action defaults remain unchanged');
+});
+
+test('invalid timing windows fall back safely and valid windows are copied rather than aliased',()=>{
+  const {api}=fixture();
+  for(const timing of [null,{},[],{start:NaN,center:68,end:79},{start:70,center:68,end:79},{start:57,center:79,end:79},{start:-1,center:68,end:79},{start:57,center:68,end:100}]){
+    assert.equal(api.normalizeWindow(timing),api.WINDOW);assert.equal(api.sample(68,timing).phase,'release');
+  }
+  const input={start:64,center:68,end:72,durationMs:900},copy=api.normalizeWindow(input);
+  input.start=0;assert.equal(copy.start,64);assert.ok(Object.isFrozen(copy));
+  for(const value of [0,64,68,72,100]){const sample=api.sample(value,copy);assert.ok(Number.isFinite(sample.edgePx));assert.ok(Number.isFinite(sample.glowPx));}
+});

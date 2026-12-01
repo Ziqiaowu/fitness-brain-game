@@ -35,13 +35,13 @@ function prepareMove(i) {
 function showPreparedMove() {
   if(!pendingTraining||pendingTraining.day!==state.day||!canCompleteMove(pendingTraining.i))return;
   const {i,prescription:p}=pendingTraining, exercise=EXERCISES[i], profile=TRAINING.profile(exercise.id);
-  const familiar=state.skills[i]>=40;
+  const familiar=weeklyLearned(exercise.id);
   openSheet(`${MOVES[i]} · 这次怎么练`, `<div class="workout-intro"><span class="tag gold-tag">负重与余力</span><button class="text-button" data-action="rir-help">RIR 是什么？</button></div><p class="hint">主练 ${exercise.primaryMuscles.map(id=>MUSCLES.labels[id]).join('、')} · ${p.sets} 组。先选负重，再判断该在哪停组。</p>${eventMoveNote(exercise.id)}
     <div class="load-picker">${profile.kind==='weighted'?`<label class="form-label" for="session-load">本次负重 <span>${escapeHTML(profile.unitLabel)}</span></label><div class="load-stepper"><button data-session-load="-1" aria-label="减轻负重">−</button><input id="session-load" type="number" inputmode="decimal" min="${profile.min}" max="${profile.max}" step="${profile.step}" value="${p.load}" required><button data-session-load="1" aria-label="增加负重">+</button></div>`:'<div class="selfweight-label"><strong>自重动作</strong><span>通过次数与余力调整难度</span></div>'}</div>
     <div class="session-fields"><label for="session-reps">计划每组次数<select id="session-reps">${Array.from({length:10},(_,n)=>n+6).map(n=>`<option value="${n}" ${n===p.reps?'selected':''}>${n} 次</option>`).join('')}</select></label><label for="session-rir">目标余力 RIR<select id="session-rir">${[0,1,2,3,4].map(n=>`<option value="${n}" ${n===p.rir?'selected':''}>${n===0?'0 · 不留余力':`${n} · 还能做 ${n} 次`}</option>`).join('')}</select></label></div>
     <div class="effort-choice" role="group" aria-label="本次停组策略"><button data-session-extra="0" class="selected" aria-pressed="true">按目标余力收住</button><button data-session-extra="2" aria-pressed="false">每组多尝试 2 次</button></div><p class="hint">先完成计划次数，或在达到目标余力时停组。追加会尝试突破停组点，但不超过角色当下能力。</p>
     <button class="text-button full" data-action="suggest-session">按当前状态建议参数</button><div id="workout-preview" class="workout-preview" aria-live="polite"></div><p class="model-caption">以上是游戏角色的训练预演；RIR 在现实中需要估计。本次调整不覆盖周计划。</p>
-    <div class="sheet-actions">${familiar?`<button class="primary" data-auto-move="${i}">按这份安排自动做组</button><button class="secondary full" data-manual-move="${i}">自己练 · 短手操</button>`:`<button class="primary" data-manual-move="${i}">开始练习 · 短手操</button>`}<button class="text-button full" data-action="close">先不练，返回安排</button></div>`);
+    <div class="sheet-actions">${familiar?`<button class="primary" data-auto-move="${i}">按这份安排自动做组</button>`:`<button class="primary" data-manual-move="${i}">开始练习 · 短手操</button>`}<button class="text-button full" data-action="close">先不练，返回安排</button></div>`);
   updateWorkoutPreview();
 }
 function readPreparedPrescription(report=false) {
@@ -78,7 +78,8 @@ function beginPreparedMove(i,mode) {
   if(!pendingTraining||pendingTraining.day!==state.day||pendingTraining.i!==i||!canCompleteMove(i))return;
   const prescription=readPreparedPrescription(true);
   if(!prescription)return;
-  if(mode==='auto'&&state.skills[i]<40)return;
+  if(mode==='auto'&&!weeklyLearned(EXERCISES[i].id))return;
+  if(mode==='manual'&&weeklyLearned(EXERCISES[i].id))mode='auto';
   if(!eventTrainingGate(i,prescription))return;
   if(currentEventForMove(EXERCISES[i].id)?.choice==='aggressive')pendingTraining.extraReps=2;
   pendingTraining.prescription=prescription;

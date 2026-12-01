@@ -58,10 +58,10 @@ async function viewport(width, height = 844) {
   await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
 }
 async function fresh(extra = '') {
-  await evaluate(`closeOverlay();pendingTraining=null;state=freshState();state.exercisePlan[0]=['machine_chest_press'];state.prescriptionPlan[0].machine_chest_press={sets:2,reps:8,load:20,rir:2};state.eventState=FitnessEvents.createState('ui-regression',state.day);${extra};setSceneMotion('auto');resetPlanDraft();selectedDay=dayIndex();tab='home';save();render();`);
+  await evaluate(`closeOverlay();pendingTraining=null;state=freshState();state.skills=EXERCISES.map(()=>0);state.exercisePlan[0]=['machine_chest_press'];state.prescriptionPlan[0].machine_chest_press={sets:2,reps:8,load:20,rir:2};state.eventState=FitnessEvents.createState('ui-regression',state.day);${extra};setSceneMotion('auto');resetPlanDraft();selectedDay=dayIndex();tab='home';save();render();`);
 }
 async function manual(extra = '') {
-  await fresh(extra); await click('[data-action="start-training"]');
+  await fresh(extra); await evaluate('weeklyResolveLife();startTraining()');
   await evaluate(`document.querySelector('[data-event-choice="balanced"]')?.click()`);
   await click('[data-manual-move]');
   await waitFor(`(()=>{const actor=document.querySelector('#overlay .sprite-actor'),img=actor?.querySelector('.sprite-strip'),meta=actor&&ACTOR.meta(actor.dataset.spriteId);return !!meta&&img?.complete&&img.naturalWidth===meta.frames*meta.frameWidth})()`, 'training sprite decode');
@@ -150,7 +150,7 @@ async function runScenarios() {
     await manual(); await click('[data-action="leave-training"]');
     await evaluate('closeOverlay();state.done=true;state.fatigue=0;save();tab="growth";render();');
     await click('[data-action="pr"]'); await click('[data-action="start-pr"]'); await pause(230);
-    await hold();
+    await hold(await evaluate('training.timing.durationMs*training.timing.center/100'));
     await check(evaluate(`training?.resolving && document.querySelector('.training-stage').dataset.qte==='success'`), 'PR uses the same successful QTE feedback before checkout');
     await waitFor('state.prAttemptDay===state.day && !training', 'PR checkout');
     const once = await digest(); await evaluate('releaseHold(false);beginHold();'); await pause(300);
@@ -213,6 +213,7 @@ try {
     if(message.method==='Runtime.exceptionThrown')errors.push(message.params.exceptionDetails.exception?.description||message.params.exceptionDetails.text);
   });
   await cdp('Page.enable'); await cdp('Runtime.enable');
+  await cdp('Page.addScriptToEvaluateOnNewDocument',{source:`try{localStorage.setItem('fitness-brain-music-v1',JSON.stringify({enabled:false,volume:.28}));localStorage.setItem('fitness-brain-feedback-v1',JSON.stringify({sound:false,haptics:false,volume:.35}));}catch{}`});
   // Test both motion modes explicitly, independent of the host OS preference.
   // The reduced-motion scenario below switches this override to reduce.
   await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});

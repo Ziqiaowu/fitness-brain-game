@@ -5,6 +5,12 @@
   const defaults = Object.freeze({ sound: true, haptics: true, volume: .35 });
   let prefs = { ...defaults }, context = null, master = null;
   let active = false, enteredGold = false, passedGold = false, lastValue = 0;
+  const defaultWindow = Object.freeze({ start: 57, end: 79 });
+  let successWindow = defaultWindow;
+  function normalizeWindow(value) {
+    return value && typeof value.start === 'number' && Number.isFinite(value.start) && typeof value.end === 'number' && Number.isFinite(value.end) &&
+      value.start >= 0 && value.start < value.end && value.end < 100 ? { start: value.start, end: value.end } : defaultWindow;
+  }
   const voices = new Set();
   try {
     const saved = JSON.parse(root.localStorage?.getItem(STORAGE) || 'null');
@@ -105,19 +111,21 @@
   }
   function stop() {
     active = false; enteredGold = false; passedGold = false; lastValue = 0;
+    successWindow = defaultWindow;
     silenceVoices(); vibrate(0);
   }
-  function begin() {
+  function begin(timing) {
     if (!visible() || active) return false;
     silenceVoices(); unlock();
     active = true; enteredGold = false; passedGold = false; lastValue = 0;
+    successWindow = normalizeWindow(timing);
     emit('press'); return true;
   }
   function update(value) {
     if (!active || !visible() || typeof value !== 'number' || !Number.isFinite(value) || value < lastValue) return false;
     lastValue = value;
-    if (value > 79) passedGold = true;
-    if (value >= 57 && value <= 79 && !enteredGold && !passedGold) {
+    if (value > successWindow.end) passedGold = true;
+    if (value >= successWindow.start && value <= successWindow.end && !enteredGold && !passedGold) {
       enteredGold = true; emit('gold'); return true;
     }
     return false;

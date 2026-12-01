@@ -6,25 +6,27 @@ function resetPlanDraft() {
   draftExercisePlan = state.exercisePlan.map(ids => [...ids]);
   draftPrescriptionPlan = TRAINING.normalizePrescriptionPlan(state.prescriptionPlan);
   prescriptionEditorState = null;
+  if(typeof resetWeeklyDraft==='function')resetWeeklyDraft();
 }
 function planIsDirty() {
-  return JSON.stringify([draftPlan,draftExercisePlan,draftPrescriptionPlan]) !== JSON.stringify([state.week,state.exercisePlan,state.prescriptionPlan]);
+  return JSON.stringify([draftPlan,draftExercisePlan,draftPrescriptionPlan]) !== JSON.stringify([state.week,state.exercisePlan,state.prescriptionPlan])||(typeof weeklyPlanDirty==='function'&&weeklyPlanDirty());
 }
 function todayDraftDiffers() {
   const day=dayIndex();
-  return draftPlan[day]!==state.week[day]||JSON.stringify(draftExercisePlan[day])!==JSON.stringify(state.exercisePlan[day])||JSON.stringify(draftPrescriptionPlan[day])!==JSON.stringify(state.prescriptionPlan[day]);
+  return draftPlan[day]!==state.week[day]||JSON.stringify(draftExercisePlan[day])!==JSON.stringify(state.exercisePlan[day])||JSON.stringify(draftPrescriptionPlan[day])!==JSON.stringify(state.prescriptionPlan[day])||(typeof weeklyDietTodayDiffers==='function'&&weeklyDietTodayDiffers());
 }
 function keepTodayDraft() {
   const day=dayIndex();
   draftPlan[day]=state.week[day];
   draftExercisePlan[day]=[...state.exercisePlan[day]];
   draftPrescriptionPlan[day]=TRAINING.normalizePrescriptionPlan(state.prescriptionPlan)[day];
+  if(typeof keepTodayWeeklyDraft==='function')keepTodayWeeklyDraft();
 }
 function pendingPlanSheet(nextAction) {
   openSheet('今天的安排还没保存', `<p>你改过今天的计划。先确认动作、负重与余力安排，再开始执行。</p><button class="primary" data-action="review-today-plan">检查今日安排</button><button class="text-button full" data-execute-saved="${nextAction}">按已保存的安排执行</button>`);
 }
 function planDayLocked(day) {
-  return day === dayIndex() && (state.done || !!state.eventState?.daily?.selected || state.trainingRecords.some(record => record.type === 'workout'));
+  return (typeof weeklyPlanDayLocked==='function'&&weeklyPlanDayLocked(day))||(day === dayIndex() && (state.done || !!state.eventState?.daily?.selected || state.trainingRecords.some(record => record.type === 'workout')));
 }
 function planView() {
   const train = draftPlan[selectedDay] === 'train';
@@ -32,23 +34,28 @@ function planView() {
   const totalSets = ids.reduce((sum,id)=>sum+TRAINING.normalizePrescription(id,draftPrescriptionPlan[selectedDay][id]).sets,0);
   const locked = planDayLocked(selectedDay);
   const dirty = planIsDirty();
-  return `<div class="page plan-page">${head('YOUR ROUTINE', '这一周，按你的想法练', '每个训练日，都可以有自己的动作安排。', '<button class="text-button" data-action="share">分享</button>')}
+  const running=typeof weeklyPlanIsExecuting==='function'&&weeklyPlanIsExecuting();
+  const waiting=state.weekly?.run&&['learning','paused'].includes(state.weekly.run.status);
+  return `<div class="page plan-page">${head('YOUR WEEK', '把这一周，一次安排好', '训练、饮食和恢复一起保存，之后让计划自动进行。', '<button class="text-button" data-action="share">分享训练</button>')}
     <section class="paper-card panel-corners"><div class="card-heading"><h3>我的周计划</h3><span class="tag ${dirty?'gold-tag':''}">${dirty?'草稿未保存':'已保存'}</span></div>
     <div class="week-grid" role="group" aria-label="选择一周中的某一天">${DAYS.map((day,i)=>`<button class="day-cell ${draftPlan[i]} ${i===selectedDay?'selected':''}" data-day="${i}" aria-pressed="${i===selectedDay}"><span>周${day}</span><span class="day-type">${draftPlan[i]==='train'?'练':'休'}</span><span class="day-dot"></span></button>`).join('')}</div>
     <div class="week-summary"><span>${draftPlan.filter(day=>day==='train').length} 天训练 / ${draftPlan.filter(day=>day==='rest').length} 天恢复</span><span>每周重复</span></div>
     <div class="plan-detail"><div class="plan-day-heading"><h3>周${DAYS[selectedDay]}的安排</h3>${train?`<button class="text-button" data-action="choose-exercises" ${locked?'disabled':''}>选择动作</button>`:''}</div><div class="segmented"><button class="${train?'selected':''}" data-plan-type="train" aria-pressed="${train}" ${locked?'disabled':''}>训练日</button><button class="${!train?'selected':''}" data-plan-type="rest" aria-pressed="${!train}" ${locked?'disabled':''}>恢复休息</button></div>
-    ${locked?'<p class="plan-lock">今天已开始执行，动作、顺序与训练配置已锁定。可以继续调整其他日期。</p>':''}
+    ${locked?`<p class="plan-lock">${running?'本周计划已开始执行，训练和饮食保持锁定。需要更改时，先在周执行面板选择暂停并调整。':'今天已开始执行，动作、饮食与训练配置已锁定。可以继续调整其他日期。'}</p>`:''}
     ${train?`<div class="plan-actions-heading"><div><strong>${ids.length} 个动作 · ${totalSets} 组</strong><p>按每个动作的安排逐组完成</p></div></div>
     <ol class="planned-exercises">${ids.map((id,position)=>{
       const index=EXERCISES.findIndex(exercise=>exercise.id===id), exercise=EXERCISES[index];
       const prescription=TRAINING.normalizePrescription(id,draftPrescriptionPlan[selectedDay][id]), profile=TRAINING.profile(id);
       const loadLabel=profile.kind==='bodyweight'?'自重':`${prescription.load} ${profile.unitLabel}`;
-      return `<li class="planned-exercise" data-planned-id="${id}"><div class="planned-exercise-heading"><span class="plan-rank">${position+1}</span><div><button class="exercise-link" data-exercise="${index}">${exercise.nameZh}</button><p class="plan-target">主练 · ${exercise.primaryMuscles.map(muscle=>MUSCLES.labels[muscle]).join('、')}</p><p class="plan-exercise-meta prescription-meta">${escapeHTML(loadLabel)} · ${prescription.sets} 组 × ${prescription.reps} 次 · RIR ${prescription.rir}</p><p class="plan-exercise-meta">熟练度 ${state.skills[index]} / 100 · ${state.skills[index]>=40?'可自动做组':'手动磨合'}</p></div></div><div class="plan-row-actions"><button class="prescription-edit" data-edit-prescription="${id}" ${locked?'disabled':''}>负重与余力</button><button data-move-up="${position}" aria-label="将${exercise.nameZh}上移" ${locked||position===0?'disabled':''}>↑ 上移</button><button data-move-down="${position}" aria-label="将${exercise.nameZh}下移" ${locked||position===ids.length-1?'disabled':''}>↓ 下移</button><button data-remove-exercise="${id}" aria-label="移除${exercise.nameZh}" ${locked?'disabled':''}>移除</button></div></li>`;
-    }).join('')}</ol><p class="hint">每次可选 1～5 个动作。新动作先手操，熟练后再自动做组。</p>`:'<p class="hint">轻松散步，照常吃饭，留足睡眠。切回训练日时，会保留这一天之前选好的动作。</p>'}
+      const learned=typeof weeklyLearned==='function'?weeklyLearned(id):state.skills[index]>0;
+      return `<li class="planned-exercise" data-planned-id="${id}"><div class="planned-exercise-heading"><span class="plan-rank">${position+1}</span><div><button class="exercise-link" data-exercise="${index}">${exercise.nameZh}</button><p class="plan-target">主练 · ${exercise.primaryMuscles.map(muscle=>MUSCLES.labels[muscle]).join('、')}</p><p class="plan-exercise-meta prescription-meta">${escapeHTML(loadLabel)} · ${prescription.sets} 组 × ${prescription.reps} 次 · RIR ${prescription.rir}</p><p class="plan-exercise-meta">熟练度 ${state.skills[index]} / 100 · ${learned?'已学会 · 自动训练':'首次出现时手操一次'}</p></div></div><div class="plan-row-actions"><button class="prescription-edit" data-edit-prescription="${id}" ${locked?'disabled':''}>负重与余力</button><button data-move-up="${position}" aria-label="将${exercise.nameZh}上移" ${locked||position===0?'disabled':''}>↑ 上移</button><button data-move-down="${position}" aria-label="将${exercise.nameZh}下移" ${locked||position===ids.length-1?'disabled':''}>↓ 下移</button><button data-remove-exercise="${id}" aria-label="移除${exercise.nameZh}" ${locked?'disabled':''}>移除</button></div></li>`;
+    }).join('')}</ol><p class="hint">每次可选 1～5 个动作。每个新动作只需首次手操，之后自动执行；冲 PR 保留手操挑战。</p>`:'<p class="hint">恢复日照常吃饭、按计划休息，自动进行。切回训练日时，会保留这一天之前选好的动作。</p>'}
     </div></section>
-    ${campaignPlanAdvice()}
-    <section class="paper-card"><div class="card-heading"><h3>什么时候可以托管？</h3><span class="tag ${autoReady()?'gold-tag':''}">${autoReady()?'已就绪':'培养中'}</span></div><div class="unlock-steps"><div><span class="check ${state.habit>=60?'':'empty'}">${state.habit>=60?'✓':''}</span><span>习惯稳定度达到 60 · 当前 ${state.habit}</span></div><div><span class="check ${plannedSkillsReady()?'':'empty'}">${plannedSkillsReady()?'✓':''}</span><span>已保存计划中的动作熟练度都达到 40</span></div><div><span class="check ${state.planHits>=3?'':'empty'}">${state.planHits>=3?'✓':''}</span><span>最近 4 次计划训练至少完成 3 次</span></div></div><p class="hint-block">换入新动作后，需要先亲手练熟。未选入计划的动作不会影响托管解锁。</p></section>
-    <button class="text-button full" data-action="import">导入朋友的计划</button>${dirty?'<button class="text-button full" data-action="reset-plan-draft">恢复已保存的计划</button>':''}<div class="plan-savebar"><p class="plan-save-hint">${dirty?'修改仍是草稿，保存后用于对应日期的训练。':'保存后可分享动作、顺序、负重与余力。'}</p><button class="primary" data-action="save-plan">保存周计划</button></div></div>`;
+    ${typeof weeklyPlanFields==='function'?weeklyPlanFields():''}
+    ${typeof weeklyTrainingAdvice==='function'?weeklyTrainingAdvice():campaignPlanAdvice()}
+    ${typeof weeklyPlanOverview==='function'?weeklyPlanOverview():''}
+    <section class="paper-card"><h3>把操作留给值得参与的时刻</h3><p class="hint-block">计划保存后自动训练、用餐与恢复，不再逐天确认。遇见从未练过的动作时学一次；每周结束，集中查看体重、体脂率和骨骼肌量变化。</p><p class="hint">熟练度与习惯继续积累，但不再要求达到 40 / 60 才能自动进行。</p></section>
+    <button class="text-button full" data-action="import">导入朋友的训练计划</button><p class="hint">JN3 分享码包含训练日、动作与参数；饮食和作息保持自己的安排。</p>${dirty?'<button class="text-button full" data-action="reset-plan-draft">恢复已保存的计划</button>':''}<div class="plan-savebar"><p class="plan-save-hint">${dirty?'训练、饮食和作息仍是草稿，保存后共同生效。':running?'本周计划已经锁定，完成后再安排下一周。':'计划每七天重复，可在周末根据变化调整。'}</p><button class="primary" data-action="weekly-start" ${state.weekly?.run?.status==='running'?'disabled':''}>${waiting?'继续本周':running?'查看本周进度':'保存并开始本周'}</button><button class="text-button full" data-action="save-plan" ${running?'disabled':''}>只保存计划，稍后开始</button></div></div>`;
 }
 function openPrescriptionEditor(id) {
   if(draftPlan[selectedDay]!=='train'||planDayLocked(selectedDay)||!draftExercisePlan[selectedDay].includes(id))return;

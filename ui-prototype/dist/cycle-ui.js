@@ -1,6 +1,5 @@
 'use strict';
 const COLLECTION_STORAGE='fitness-brain-collection-v1';
-let campaignAutoBusy=false, campaignAutoCancel=false;
 const SLEEP_OPTIONS={short:{label:'熬夜摸鱼',quality:.65,recovery:7,minutes:0},balanced:{label:'按时睡觉',quality:1,recovery:14,minutes:0},long:{label:'提前休息',quality:1.1,recovery:20,minutes:10}};
 const PORTIONS=[{label:'少一份主食',kcal:-250,protein:-10,price:0},{label:'标准份量',kcal:0,protein:0,price:0},{label:'多一份加餐',kcal:300,protein:10,price:8}];
 function campaignSuggest(id,p,context) {
@@ -96,7 +95,7 @@ function campaignDangerSheet(kind){
 }
 function campaignEndDanger(kind){
   if(state.campaign.danger!==kind||!['accident','sudden'].includes(kind))return;
-  collectEnding(kind);state.campaign.ended=kind;state.campaign.danger=null;pendingTraining=null;campaignAutoCancel=true;save();render();campaignEndingSheet(kind);
+  collectEnding(kind);state.campaign.ended=kind;state.campaign.danger=null;pendingTraining=null;save();render();campaignEndingSheet(kind);
 }
 function campaignAbortDanger(){state.campaign.danger=null;if(!state.done)finishDay(false);save();closeOverlay();render();toast('已停止挑战，把今天留给恢复。');}
 function campaignEndingSheet(id){
@@ -143,7 +142,8 @@ function campaignSettleDay(){
 }
 function campaignAfterAdvance(){
   const c=state.campaign;c.life=null;c.lifeOffer=null;
-  if(c.sleep==='long')eventSpendEntries([['sleep-prep',10]]);
+  if(weeklyIsRunning())weeklySyncDiet();
+  if(!weeklyIsRunning()&&c.sleep==='long')eventSpendEntries([['sleep-prep',10]]);
   if(state.day>c.paidThrough){
     const price=c.nextGym?400:200;
     if(state.money-price>=foodReserve()){state.money-=price;state.gym=c.nextGym;c.paidThrough=state.day+27;}
@@ -167,7 +167,7 @@ function campaignKnowledgeSheet(){openSheet('练明白，也吃明白',`<p>研�
 function campaignSettings(){return `<h3>你的养成进度</h3><p class="hint">每 7 天评估，每 28 天复盘。旧存档从升级当天开始记录身体变化。</p><button class="secondary full" data-action="new-campaign">选择体型，开始新一轮</button><button class="text-button full" data-action="save-backup">导出 / 恢复存档</button>`;}
 function campaignNewSheet(){openSheet('从哪一种起点出发？',`<p>新一轮从第 1 天开始。当前角色会被替换，故事图鉴、声音和动画偏好保留；需要保留进度可先导出存档。</p>${BODIES.map((b,i)=>`<button class="option-card" data-new-body="${i}"><span><strong>${b.name} · ${b.tier}</strong><small>${b.weight} kg · 体脂 ${b.fat}% · 骨骼肌 ${b.muscle} kg<br>${i===0?'较容易建立稳定节奏':i===1?'重点积累肌肉，避免长期吃不够':'逐步管理体脂，给恢复留空间'}</small></span></button>`).join('')}<button class="text-button full" data-action="save-backup">先备份当前角色</button>`,'plan');}
 function campaignConfirmNew(body){openSheet('准备开启新的故事',`<p>选择「${BODIES[body].name}」开局。当前角色将被替换，已收录故事保留。</p><button class="primary" data-start-body="${body}">确认，从第 1 天开始</button><button class="text-button full" data-action="close">继续当前角色</button>`,'plan');}
-function startNewCampaign(body){campaignAutoCancel=true;pendingTraining=null;closeOverlay();persistCollection();state=newCampaignState(body);initializeEventState();initializeCampaign();selectedDay=0;resetPlanDraft();tab='home';save();render();toast('新故事开始：先选今天的餐食，再亲手练熟动作。');}
+function startNewCampaign(body){pendingTraining=null;closeOverlay();persistCollection();state=newCampaignState(body);resetPRChoice();initializeEventState();initializeCampaign();initializeWeeklyState();selectedDay=0;resetPlanDraft();tab='home';save();render();toast('新故事开始：先安排一周训练与饮食，再开始自动执行。');}
 function campaignBackupSheet(){openSheet('把进度带走',`<p>导出的存档包含角色、计划和已收录故事，不包含声音偏好。复制到自己的文件中可跨设备恢复。</p><label class="form-label" for="save-code">角色存档</label><textarea id="save-code" class="save-field" spellcheck="false" maxlength="1500000">${escapeHTML(JSON.stringify({format:'fitness-brain-save',version:1,state}))}</textarea><button class="primary" data-action="copy-save">复制当前内容</button><button class="secondary full" data-action="restore-save">检查并恢复上方存档</button><p class="hint">恢复会替换当前角色，请先保留当前备份。</p>`,'plan');}
 let pendingCampaignRestore=null;
 function campaignCheckRestore(){
@@ -180,7 +180,7 @@ function campaignCheckRestore(){
     openSheet('确认恢复这位角色',`<p>${BODIES[s.body].name}开局 · 第 ${s.day} 天 · 习惯 ${s.habit}。确认后替换当前角色。</p><button class="primary" data-action="confirm-restore">确认恢复</button><button class="text-button full" data-action="close">取消</button>`,'plan');
   }catch(error){toast('存档未导入：'+error.message);}
 }
-function campaignRestore(){if(!pendingCampaignRestore)return;campaignAutoCancel=true;pendingTraining=null;persistCollection();closeOverlay();state=pendingCampaignRestore;pendingCampaignRestore=null;initializeCampaign();initializeEventState();resetPlanDraft();selectedDay=dayIndex();tab='home';save();render();toast('存档已恢复，继续你的节奏');}
+function campaignRestore(){if(!pendingCampaignRestore)return;pendingTraining=null;persistCollection();closeOverlay();state=pendingCampaignRestore;pendingCampaignRestore=null;resetPRChoice();initializeCampaign();initializeEventState();initializeWeeklyState();resetPlanDraft();selectedDay=dayIndex();tab='home';save();render();toast('存档已恢复，继续你的节奏');}
 function campaignGymSheet(){
   const c=state.campaign,expired=state.day>c.paidThrough;
   openSheet('选一个愿意常来的地方',`<p>${expired?'会籍到期，先续费再训练。也可以先安排恢复，等下周收入到账。':`当前会籍覆盖至第 ${c.paidThrough} 天。到期后按下方选择续费；当前会籍期间不重复收费。`}</p>${[{name:'社区健身房',desc:'往返 40 分钟 · 每 28 天 ¥200',price:200},{name:'楼下健身房',desc:'往返 10 分钟 · 每 28 天 ¥400',price:400}].map((g,i)=>`<button class="option-card ${c.nextGym===i?'selected':''}" data-next-gym="${i}"><span><strong>${g.name}</strong><small>${g.desc}</small></span><span>${c.nextGym===i?'✓':'›'}</span></button>`).join('')}<p class="hint">两家都能使用当前动作目录；主要取舍是通勤时间和会费。续费始终预留本周基础餐费。</p>${expired?`<button class="primary" data-action="renew-gym" ${state.money-(c.nextGym?400:200)<foodReserve()?'disabled':''}>续费 28 天 · ¥${c.nextGym?400:200}</button><button class="text-button full" data-action="end-recovery">今天先按恢复安排</button>`:'<button class="primary" data-action="close">保存下周期选择</button>'}`,'plan');
@@ -188,41 +188,13 @@ function campaignGymSheet(){
 function campaignRenewGym(){const c=state.campaign,price=c.nextGym?400:200;if(state.day<=c.paidThrough||state.money-price<foodReserve())return;state.money-=price;state.gym=c.nextGym;c.paidThrough=state.day+27;save();closeOverlay();render();toast('会籍已续费，新的通勤方案生效');}
 function campaignSuggestSession(){if(!pendingTraining)return;const id=EXERCISES[pendingTraining.i].id,p=campaignSuggest(id,pendingTraining.prescription,workoutContext(id));pendingTraining.prescription=p;pendingTraining.extraReps=0;showPreparedMove();toast('已按当前角色能力建议参数；确认后再开始。');}
 function campaignPlanAdvice(){
-  const days=draftPlan.filter(x=>x==='train').length,sets=draftExercisePlan[selectedDay].reduce((n,id)=>n+draftPrescriptionPlan[selectedDay][id].sets,0),minutes=sets*5+(state.gym?10:40)+window.FitnessEvents.BUDGET.mealReservation[state.meal]+(state.campaign.sleep==='long'?10:0);
+  const diet=draftDietPlan?.[selectedDay]||{meal:state.meal,sleep:state.campaign.sleep};
+  const days=draftPlan.filter(x=>x==='train').length,sets=draftExercisePlan[selectedDay].reduce((n,id)=>n+draftPrescriptionPlan[selectedDay][id].sets,0),minutes=sets*5+(state.gym?10:40)+window.FitnessEvents.BUDGET.mealReservation[diet.meal]+(diet.sleep==='long'?10:0);
   return `<section class="paper-card"><h3>先检查，这份计划能执行吗？</h3><p class="cycle-note">${draftPlan[selectedDay]==='train'?`周${DAYS[selectedDay]}预计 ${minutes} / 150 分钟（训练、通勤、三餐与作息准备）。${minutes>135?'留给随机事件的余量较少，可减少组数或调整餐食。':'还可以给临时事件留一点时间。'}`:'这个恢复日不增加力量训练组。'}${days>4?'本周训练日较多，注意观察疲劳和连续训练的表现。':''}</p><button class="text-button full" data-action="suggest-plan" ${planDayLocked(selectedDay)||draftPlan[selectedDay]!=='train'?'disabled':''}>为这一天建议起步参数</button><p class="hint">只修改草稿，确认后保存。建议按游戏角色状态计算，不是现实训练处方。</p></section>`;
 }
 function campaignSuggestPlan(){if(planDayLocked(selectedDay)||draftPlan[selectedDay]!=='train')return;let fatigue=0;for(const id of draftExercisePlan[selectedDay]){const context={body:state.body,fatigue,strength:progressFor(id).factor},p=campaignSuggest(id,draftPrescriptionPlan[selectedDay][id],context);draftPrescriptionPlan[selectedDay][id]=p;fatigue+=TRAINING.simulate(id,p,context).fatigueCost;}render(true);toast('建议已放入草稿，请检查后保存');}
-function campaignAutoSheet(){openSheet('让习惯接班',`<p>按已保存计划自动完成熟悉的动作、餐费与恢复，最多推进到下一次周评估。</p><p class="hint-block">新动作、待选事件、身体不适、时间不足和会籍到期都会暂停，交回你决定。沿用当前餐食份量与作息，不会替你买补剂。</p><button class="primary" data-action="run-auto">开始托管到本周评估</button><button class="text-button full" data-action="close">先自己安排</button>`,'plan');}
-async function campaignAutoRun(){
-  if(campaignAutoBusy||!autoReady()||state.campaign.ended)return;
-  campaignAutoBusy=true;campaignAutoCancel=false;
-  const target=state.growth.completedDays+(7-state.growth.completedDays%7);
-  try{
-    for(let step=0;step<40&&state.growth.completedDays<target;step++){
-      if(campaignAutoCancel||document.hidden)return;
-      if(campaignLifeOffer()){campaignLifeSheet();toast('托管暂停：今天有一件事需要你决定。');return;}
-      if(!campaignTrainingGate())return;
-      if(!state.done&&todayTrain()){
-        const offer=currentEventOffer();if(offer&&!currentEventSelection()){eventSheet();toast('托管暂停：训练事件由你决定。');return;}
-        const i=eventTrainingIndices().find(index=>!state.finishedMoves.includes(index));
-        if(i!==undefined){
-          if(state.skills[i]<40){prepareMove(i);toast('新动作需要先亲手练熟。');return;}
-          const id=EXERCISES[i].id,p=prescriptionFor(id);
-          if(!eventTrainingGate(i,p))return;
-          const result=TRAINING.simulate(id,p,{...workoutContext(id),extraReps:currentEventForMove(id)?.choice==='aggressive'?2:0});
-          if(!result.setResults.length){prepareMove(i);toast('托管暂停：需要调整这个动作的负重。');return;}
-          pendingTraining={day:state.day,i,prescription:p,result};finishMove(i,'auto');
-        }else if(todayIndices().every(index=>state.finishedMoves.includes(index)))finishDay(true);else finishDay(false);
-      }else if(!state.done)finishDay(false);
-      else {const previous=state.day;advanceDay();if(state.day===previous)return;}
-      await new Promise(resolve=>setTimeout(resolve,160));
-    }
-    if(state.growth.completedDays>=target)campaignReportSheet();
-  }finally{campaignAutoBusy=false;}
-}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)campaignAutoCancel=true;});
-document.addEventListener('pointerdown',event=>{if(event.isTrusted&&campaignAutoBusy)campaignAutoCancel=true;},{capture:true,passive:true});
-document.addEventListener('keydown',event=>{if(event.isTrusted&&campaignAutoBusy)campaignAutoCancel=true;},{capture:true});
+function campaignAutoSheet(){return weeklyStart();}
+async function campaignAutoRun(){return weeklyStart();}
 document.addEventListener('click',event=>{
   const el=event.target.closest('button');if(!el||el.disabled)return;
   if(el.dataset.cycleSleep)campaignChooseSleep(el.dataset.cycleSleep);

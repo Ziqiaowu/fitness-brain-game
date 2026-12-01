@@ -16,7 +16,7 @@ function syncSceneMusic(scene) {
   const api=window.FitnessMusic;if(!api)return;
   const overlay=document.getElementById('overlay');
   if(scene&&overlay&&!overlay.hidden)overlay.dataset.musicScene=scene;
-  const base=tab==='food'?'food':tab==='plan'?'plan':tab==='growth'?'growth':state.done?'success':todayTrain()?'gym':'recovery';
+  const base=tab==='food'?'food':tab==='plan'?'plan':tab==='growth'?'growth':state.weekly?.run?.status==='running'&&state.weekly.run.currentExercise?'training':state.done?'success':todayTrain()?'gym':'recovery';
   api.setScene(overlay&&!overlay.hidden?(overlay.dataset.musicScene||base):base);
   api.setDucked(!!training?.pressed);
   refreshMusicControls();
