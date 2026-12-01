@@ -9,6 +9,9 @@
     dumbbell_shoulder_press: '哑铃肩推', dumbbell_bicep_curl: '哑铃弯举',
     triceps_pushdown: '绳索下压', dumbbell_lunges: '哑铃弓步',
     lying_leg_curl: '俯卧腿弯举', crunches: '卷腹',
+    dumbbell_lateral_raise: '哑铃侧平举', face_pull: '绳索面拉',
+    barbell_romanian_deadlift: '杠铃罗马尼亚硬拉', barbell_hip_thrust: '杠铃臀推',
+    leg_extensions: '器械腿屈伸', standing_calf_raise: '器械站姿提踵',
     idle: '站立呼吸', walk: '散步', rest: '坐下休息', meal: '吃饭', success: '庆祝'
   };
   const animations = Object.fromEntries(Object.entries(names).map(([id, label]) => [id, Object.freeze({

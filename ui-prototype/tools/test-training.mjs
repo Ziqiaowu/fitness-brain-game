@@ -15,8 +15,8 @@ const api = context.window.FitnessTraining;
 const plain = value => JSON.parse(JSON.stringify(value));
 const chest = 'machine_chest_press';
 
-test('all 12 profiles distinguish bodyweight from kg and dumbbell kg per hand', () => {
-  assert.equal(muscles.exercises.length, 12);
+test('all 18 profiles distinguish bodyweight from kg and dumbbell kg per hand', () => {
+  assert.equal(muscles.exercises.length, 18);
   for (const exercise of muscles.exercises) {
     const profile = api.profile(exercise.id);
     assert.ok(profile);

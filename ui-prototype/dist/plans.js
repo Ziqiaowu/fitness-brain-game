@@ -3,8 +3,17 @@
 
   const DAYS = 7;
   const MAX_DAILY_EXERCISES = 5;
-  const MAX_SHARE_LENGTH = 10000;
+  const MAX_SHARE_LENGTH = 20000;
   const BASE64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  // JN3 originally shipped with this exact 12-exercise catalog. Only complete
+  // old shares may gain defaults for newly added exercises; missing data is
+  // otherwise an error. Preserve this list when extending the live catalog.
+  const LEGACY_JN3_IDS = Object.freeze([
+    'bodyweight_squat', 'machine_chest_press', 'wide_grip_lat_pulldown',
+    'pushups', 'dumbbell_bench_press', 'seated_cable_row',
+    'dumbbell_shoulder_press', 'dumbbell_bicep_curl', 'triceps_pushdown',
+    'dumbbell_lunges', 'lying_leg_curl', 'crunches'
+  ]);
 
   // Read the catalog on every call: new exercises may be added without changing
   // this module, while the first three remain the legacy default workout.
@@ -95,23 +104,29 @@
     return api;
   }
 
-  // Imports must be complete and exact. Storage recovery belongs to Training's
-  // normalizer; a damaged share must never silently become a different plan.
-  function checkedPrescriptions(input) {
+  // Imports must be complete and exact for either the current catalog or the
+  // explicitly supported original JN3 catalog. Mixed/partial catalogs fail.
+  function checkedPrescriptions(input, allowLegacy = false) {
     if (!Array.isArray(input) || input.length !== DAYS) {
       throw new Error('训练配置必须包含完整的 7 天。');
     }
     const ids = catalogIds();
-    const known = new Set(ids);
+    const legacy = allowLegacy && ids.length > LEGACY_JN3_IDS.length &&
+      LEGACY_JN3_IDS.every((id, index) => ids[index] === id) && input.every(day =>
+        day && typeof day === 'object' && !Array.isArray(day) &&
+        Object.keys(day).length === LEGACY_JN3_IDS.length &&
+        LEGACY_JN3_IDS.every(id => Object.prototype.hasOwnProperty.call(day, id)));
+    const importedIds = legacy ? LEGACY_JN3_IDS : ids;
+    const known = new Set(importedIds);
     const api = trainingApi();
     const fields = ['sets', 'reps', 'load', 'rir'];
     return Array.from({ length: DAYS }, (_, index) => {
       const day = input[index];
       const fail = () => { throw new Error('第 ' + (index + 1) + ' 天的训练配置不完整或数值不合法。'); };
-      if (!day || typeof day !== 'object' || Array.isArray(day) || Object.keys(day).length !== ids.length ||
+      if (!day || typeof day !== 'object' || Array.isArray(day) || Object.keys(day).length !== importedIds.length ||
           Object.keys(day).some(id => !known.has(id))) fail();
       const result = {};
-      for (const id of ids) {
+      for (const id of importedIds) {
         if (!Object.prototype.hasOwnProperty.call(day, id)) fail();
         const value = day[id];
         if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== fields.length ||
@@ -124,6 +139,9 @@
         // Fixed field order makes round trips stable, regardless of input order.
         result[id] = { sets: value.sets, reps: value.reps, load: value.load, rir: value.rir };
       }
+      if (legacy) ids.slice(LEGACY_JN3_IDS.length).forEach(id => {
+        result[id] = api.normalizePrescription(id);
+      });
       return result;
     });
   }
@@ -193,7 +211,7 @@
     if (snapshot.prescriptionPlan) data.q = snapshot.prescriptionPlan;
     const payload = JSON.stringify(data).replace(/[\u0080-\uFFFF]/g, character => '\\u' + character.charCodeAt(0).toString(16).padStart(4, '0'));
     const code = (snapshot.prescriptionPlan ? 'JN3-' : 'JN2-') + encodeAscii(payload);
-    if (code.length > MAX_SHARE_LENGTH) throw new Error('分享码过长，最多支持 10000 个字符。');
+    if (code.length > MAX_SHARE_LENGTH) throw new Error('分享码过长，最多支持 ' + MAX_SHARE_LENGTH + ' 个字符。');
     return code;
   }
 
@@ -201,7 +219,7 @@
     if (typeof code !== 'string' || !code.trim()) {
       throw new Error('请先粘贴训练计划分享码。');
     }
-    if (code.length > MAX_SHARE_LENGTH) throw new Error('分享码过长，最多支持 10000 个字符。');
+    if (code.length > MAX_SHARE_LENGTH) throw new Error('分享码过长，最多支持 ' + MAX_SHARE_LENGTH + ' 个字符。');
     const value = code.trim();
     // Only the prefix/legacy flags ignore case. Encoded payloads retain case.
     if (/^JN1-/i.test(value)) {
@@ -227,7 +245,8 @@
     }
     const week = checkedWeek(payload.w.split('').map(day => day === 'T' ? 'train' : 'rest'));
     const exercisePlan = checkedPlan(payload.p);
-    const prescriptionPlan = hasPrescriptions ? checkedPrescriptions(payload.q) : defaultPrescriptions();
+    const legacyChoicesOnly = exercisePlan.every(day => day.every(id => LEGACY_JN3_IDS.includes(id)));
+    const prescriptionPlan = hasPrescriptions ? checkedPrescriptions(payload.q, legacyChoicesOnly) : defaultPrescriptions();
     return { week, exercisePlan, prescriptionPlan };
   }
 

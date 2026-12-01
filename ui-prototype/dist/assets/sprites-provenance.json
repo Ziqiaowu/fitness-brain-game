@@ -7,7 +7,14 @@
   "reference": "assets/athlete.png",
   "referenceUse": "Character identity, clothing and pixel-art direction",
   "runtimeManifest": "data/actor-sprites.js",
-  "animationCount": 17,
+  "animationCount": 23,
+  "expansion": {
+    "date": "2026-12-01",
+    "reference": "assets/sprites/dumbbell_bicep_curl.webp",
+    "animations": ["dumbbell_lateral_raise", "face_pull", "barbell_romanian_deadlift", "barbell_hip_thrust", "leg_extensions", "standing_calf_raise"],
+    "sourceLayout": "Six independent AI-generated transparent 2 by 2 atlases; chronological frames read left-to-right, then top-to-bottom",
+    "preparation": "Shared crop and scale per animation, with small translation-only anchor alignment before strip assembly"
+  },
   "framesPerAnimation": 4,
   "frameSize": [320, 220],
   "stripSize": [1280, 220],

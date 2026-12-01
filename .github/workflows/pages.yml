@@ -12,6 +12,7 @@ on:
       - 'ui-prototype/tools/test-events.mjs'
       - 'ui-prototype/tools/test-qte.mjs'
       - 'ui-prototype/tools/test-feedback.mjs'
+      - 'ui-prototype/tools/test-expanded-exercises.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -52,7 +53,7 @@ jobs:
           node --check ui-prototype/dist/data/exercise-muscles.js
           node --check ui-prototype/dist/data/muscle-map.js
       - name: Check game and sprite rules
-        run: node --test ui-prototype/tools/test-muscle-records.mjs ui-prototype/tools/test-plans.mjs ui-prototype/tools/test-training.mjs ui-prototype/tools/test-sprites.mjs ui-prototype/tools/test-events.mjs ui-prototype/tools/test-qte.mjs ui-prototype/tools/test-feedback.mjs
+        run: node --test ui-prototype/tools/test-muscle-records.mjs ui-prototype/tools/test-plans.mjs ui-prototype/tools/test-training.mjs ui-prototype/tools/test-sprites.mjs ui-prototype/tools/test-events.mjs ui-prototype/tools/test-qte.mjs ui-prototype/tools/test-feedback.mjs ui-prototype/tools/test-expanded-exercises.mjs
       - name: Check publishable files
         run: |
           test -s ui-prototype/dist/index.html

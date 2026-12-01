@@ -67,7 +67,8 @@ try {
   assert(variants.size===3,'Visual weather cycles through three distinct atmospheres');
   await fresh();await loaded();await shot('gym-mobile');
   assert(await evaluate('document.querySelectorAll("canvas, .sprite-actor svg").length===0'), 'Actors render from images without Canvas or SVG');
-  for(let i=0;i<12;i++){
+  const exerciseCount=await evaluate('EXERCISES.length');
+  for(let i=0;i<exerciseCount;i++){
     await evaluate(`exerciseSheet(${i});`);await loaded();await sleep(70);
     const sprite='#overlay .movement-preview .sprite-actor';
     assert(await evaluate('document.querySelector("#overlay .sprite-viewport").getBoundingClientRect().bottom<=document.querySelector(".movement-preview-label").getBoundingClientRect().top+1'), 'Caption stays outside the complete sprite '+i);

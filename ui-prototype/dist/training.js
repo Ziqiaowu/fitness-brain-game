@@ -17,7 +17,13 @@
     triceps_pushdown: { load: 10, step: 2.5, max: 70 },
     dumbbell_lunges: { load: 6, step: 1, max: 40, dumbbell: true },
     lying_leg_curl: { load: 15, step: 2.5, max: 100 },
-    crunches: { bodyweight: [14, 13, 9] }
+    crunches: { bodyweight: [14, 13, 9] },
+    dumbbell_lateral_raise: { load: 3, step: 1, max: 20, dumbbell: true },
+    face_pull: { load: 10, step: 2.5, max: 70 },
+    barbell_romanian_deadlift: { load: 20, step: 2.5, max: 160 },
+    barbell_hip_thrust: { load: 20, step: 2.5, max: 160 },
+    leg_extensions: { load: 15, step: 2.5, max: 100 },
+    standing_calf_raise: { load: 20, step: 2.5, max: 120 }
   };
   const profiles = Object.create(null);
   Object.keys(definitions).forEach(function (id) {

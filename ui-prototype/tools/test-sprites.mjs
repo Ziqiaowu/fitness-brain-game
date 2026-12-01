@@ -6,7 +6,8 @@ import vm from 'node:vm';
 const code = await readFile(new URL('../dist/actor.js', import.meta.url), 'utf8');
 const ids = ['bodyweight_squat', 'machine_chest_press', 'wide_grip_lat_pulldown', 'pushups', 'dumbbell_bench_press',
   'seated_cable_row', 'dumbbell_shoulder_press', 'dumbbell_bicep_curl', 'triceps_pushdown', 'dumbbell_lunges',
-  'lying_leg_curl', 'crunches', 'idle', 'walk', 'rest', 'meal', 'success'];
+  'lying_leg_curl', 'crunches', 'dumbbell_lateral_raise', 'face_pull', 'barbell_romanian_deadlift',
+  'barbell_hip_thrust', 'leg_extensions', 'standing_calf_raise', 'idle', 'walk', 'rest', 'meal', 'success'];
 const data = () => ({ frameWidth: 320, frameHeight: 220, animations: Object.fromEntries(ids.map(id => [id,
   { src: 'assets/sprites/' + id + '.webp', frames: 4, sequence: [0, 1, 2, 3, 2, 1], durationMs: 2400, label: id }])) });
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -178,7 +179,7 @@ function webpSize(bytes) {
   throw new Error('WebP has no image dimension chunk');
 }
 
-test('shipped manifest references exactly 17 real WebP strips, each 1280 by 220 pixels', async () => {
+test('shipped manifest references exactly 23 real WebP strips, each 1280 by 220 pixels', async () => {
   const manifest = await readFile(new URL('../dist/data/actor-sprites.js', import.meta.url), 'utf8');
   const context = vm.createContext({}); vm.runInContext(manifest, context); vm.runInContext(code, context);
   assert.deepEqual(Object.keys(context.FitnessSpriteData.animations).sort(), ids.slice().sort());

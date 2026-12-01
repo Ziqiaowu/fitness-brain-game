@@ -6,7 +6,7 @@
     quadriceps: ['QUADS'], glutes: ['GLUTES'], hamstrings: ['HAMSTRINGS'],
     chest: ['CHEST'], shoulders: ['SHOULDERS_FRONT', 'SHOULDERS_SIDE', 'SHOULDERS_REAR'],
     triceps: ['TRICEPS'], lats: ['LATS'], biceps: ['BICEPS'],
-    'middle back': ['RHOMBOIDS'], traps: ['TRAPEZIUS'],
+    'middle back': ['RHOMBOIDS'], 'lower back': ['BACK_LOWER'], traps: ['TRAPEZIUS'],
     abdominals: ['CORE'], forearms: ['FOREARMS'], calves: ['CALVES']
   };
   const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

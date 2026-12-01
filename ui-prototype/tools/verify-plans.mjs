@@ -110,6 +110,7 @@ async function holdOnce() {
   await pause(1210);
   await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await pause(80);
+  await waitFor("!training?.resolving", "manual feedback resolved");
 }
 
 async function viewport(width, height = 844) {
@@ -127,7 +128,40 @@ const summary = () => evaluate('FitnessMuscles.summarize(state.trainingRecords)'
 const close = () => click('#overlay [data-action="close"]');
 
 async function reset(overrides = {}) {
-  await evaluate(`closeOverlay();pendingTraining=null;state=Object.assign(freshState(),${JSON.stringify(overrides)});resetPlanDraft();selectedDay=dayIndex();tab='home';save();render();`);
+  await evaluate(`(() => {closeOverlay();pendingTraining=null;state=Object.assign(freshState(),${JSON.stringify(overrides)});state.skills=PLANS.normalizeSkills(state.skills);
+    // Plan regressions exercise the real event UI with a known non-injury seed.
+    // Risk branches have their own event suite; do not let random recovery
+    // restrictions silently turn a completed-plan fixture into a partial day.
+    let safeSeed=null;
+    for(let n=0;n<100000;n++){
+      const candidate='plans-safe-'+n;
+      if(Object.keys(FitnessEvents.EVENTS).every(eventId=>EXERCISES.every(exercise=>FitnessEvents.roll(candidate,state.day,eventId,exercise.id)>=FitnessEvents.riskFor('balanced')))){safeSeed=candidate;break;}
+    }
+    if(!safeSeed)throw new Error('No deterministic plan fixture seed');
+    state.eventState=FitnessEvents.createState(safeSeed,state.day);
+    resetPlanDraft();selectedDay=dayIndex();tab='home';save();render();})()`);
+}
+
+// An event can appear before any selected exercise, not only the old default
+// pulldown. Resolve it through the actual choice button before expecting the
+// load/RIR preparation sheet; never bypass the production event gate.
+async function awaitPreparation(index) {
+  await waitFor('!!document.querySelector("[data-event-choice]") || !!document.querySelector("[data-manual-move]")', 'event or exercise preparation');
+  if (await evaluate('!!document.querySelector("[data-event-choice]")')) {
+    await check(await evaluate(`document.querySelectorAll('[data-event-choice]').length===3 && currentEventOffer()?.exerciseId===EXERCISES[${index}].id && !pendingTraining`), `Exercise ${index} presents its three-way event before preparation`);
+    await tap('[data-event-choice="balanced"]');
+    await check(await evaluate(`currentEventSelection()?.choice==='balanced' && currentEventSelection()?.exerciseId===EXERCISES[${index}].id`), `Exercise ${index} retains the balanced event selection`);
+  }
+  await waitFor(`pendingTraining?.i===${index} && document.querySelector('[data-manual-move]')?.dataset.manualMove==='${index}'`, 'correct exercise preparation');
+}
+
+async function completeNextAutomatically(index) {
+  await click('[data-tab="home"]');
+  await tap('[data-action="start-training"]');
+  await awaitPreparation(index);
+  await tap(`[data-auto-move="${index}"]`);
+  await check(await evaluate(`state.finishedMoves.includes(${index}) && state.trainingRecords.some(record=>record.type==='workout' && record.exerciseId===EXERCISES[${index}].id)`), `Fixture really records exercise ${index} through preparation and automatic completion`);
+  await evaluate('closeOverlay()');
 }
 
 async function selectExercises(day, ids) {
@@ -150,13 +184,14 @@ async function importCode(code) {
 async function runScenarios() {
   await waitFor('!!window.FitnessPlans && typeof resetPlanDraft==="function" && typeof planIsDirty==="function"', 'plan integration available');
   const defaults = ['bodyweight_squat', 'machine_chest_press', 'wide_grip_lat_pulldown'];
+  const exerciseCount = await evaluate('EXERCISES.length');
 
   await scenario('default workout and new-exercise skills', async () => {
     await reset();
     const saved = await current();
     await check(saved.version === 4 && saved.exercisePlan.length === 7 && saved.exercisePlan.every(ids => JSON.stringify(ids) === JSON.stringify(defaults)), 'Default weekday selections preserve the original three exercises');
-    await check(saved.prescriptionPlan.length === 7 && saved.prescriptionPlan.every(day => Object.keys(day).length === 12 && Object.values(day).every(p => p.sets === 3 && p.reps === 8 && p.rir === 2)), 'Default prescriptions cover all twelve exercises independently for seven days');
-    await check(saved.skills.length === 12 && saved.skills.slice(0, 3).join(',') === '20,40,20' && saved.skills.slice(3).every(skill => skill === 0), 'New catalog skills start at zero and preserve original skill values');
+    await check(saved.prescriptionPlan.length === 7 && saved.prescriptionPlan.every(day => Object.keys(day).length === exerciseCount && Object.values(day).every(p => p.sets === 3 && p.reps === 8 && p.rir === 2)), 'Default prescriptions cover the whole exercise catalog independently for seven days');
+    await check(saved.skills.length === exerciseCount && saved.skills.slice(0, 3).join(',') === '20,40,20' && saved.skills.slice(3).every(skill => skill === 0), 'New catalog skills start at zero and preserve original skill values');
     await check(await evaluate('document.querySelectorAll(".exercise-chip").length===3 && todayIndices().join(",")==="0,1,2"'), 'Home and executable default plan show three exercises, not the whole catalog');
   });
 
@@ -169,6 +204,7 @@ async function runScenarios() {
     await click('[data-tab="home"]');
     await check(await evaluate('document.querySelectorAll(".exercise-chip").length===1 && document.querySelector(".exercise-chip").textContent.includes("卷腹") && todayIndices().join(",")==="11"'), 'Home uses the chosen one-exercise plan');
     await tap('[data-action="start-training"]');
+    await awaitPreparation(11);
     await check(await evaluate('document.querySelector("[data-manual-move]")?.dataset.manualMove==="11" && !document.querySelector("[data-auto-move]") && !document.querySelector("#hold-button") && document.querySelector(".selfweight-label").textContent.includes("自重")'), 'New exercise first opens the bodyweight training preparation sheet without auto mode');
     await tap('[data-manual-move="11"]');
     await check(await evaluate('!!document.querySelector("#hold-button") && !document.querySelector("[data-auto-move]") && document.querySelector(".training-top").textContent.includes("1 / 1") && document.querySelector(".training-targets").textContent.includes("腹肌")'), 'Unfamiliar crunches open manual training with the correct one-exercise denominator');
@@ -220,10 +256,12 @@ async function runScenarios() {
     await click('[data-move-down="0"]'); await tap('[data-action="save-plan"]');
     await check((await current()).exercisePlan[0].join(',') === 'machine_chest_press,bodyweight_squat,wide_grip_lat_pulldown', 'Save preserves reordered exercise IDs');
     await click('[data-tab="home"]'); await tap('[data-action="start-training"]');
+    await awaitPreparation(1);
     await check(await evaluate('document.querySelector("[data-auto-move]")?.dataset.autoMove==="1"'), 'First executable action follows the reordered chest press');
     await tap('[data-auto-move="1"]'); await tap('[data-action="continue-training"]');
+    await awaitPreparation(0);
     await check(await evaluate('document.querySelector("[data-auto-move]")?.dataset.autoMove==="0"'), 'Second executable action follows reordered squat');
-    await tap('[data-auto-move="0"]'); await tap('[data-action="continue-training"]'); await tap('[data-auto-move="2"]'); await tap('[data-action="complete-training"]');
+    await tap('[data-auto-move="0"]'); await tap('[data-action="continue-training"]'); await awaitPreparation(2); await tap('[data-auto-move="2"]'); await tap('[data-action="complete-training"]');
     await check((await current()).trainingRecords.map(record => record.exerciseId).join(',') === 'machine_chest_press,bodyweight_squat,wide_grip_lat_pulldown' && (await summary()).totalSets === 9, 'Completion order matches the saved plan without changing three-set accounting');
     await close();
   });
@@ -249,6 +287,7 @@ async function runScenarios() {
     await waitFor('typeof state!=="undefined" && state.prescriptionPlan?.[0]?.machine_chest_press?.sets===2', 'saved prescription survives reload');
     await check(await evaluate('state.prescriptionPlan[0].machine_chest_press.reps===10 && state.prescriptionPlan[0].machine_chest_press.load===12.5 && state.prescriptionPlan[0].machine_chest_press.rir===3 && !planIsDirty()'), 'Saved sets, reps, load and RIR all survive reload');
     await tap('[data-action="start-training"]');
+    await awaitPreparation(1);
     await check(await evaluate('pendingTraining.prescription.sets===2 && document.querySelector("#session-load").value==="12.5" && document.querySelector("#session-reps").value==="10" && document.querySelector("#session-rir").value==="3"'), 'Training preparation reads every saved prescription field');
     await tap('[data-auto-move="1"]'); await tap('[data-action="complete-training"]');
     await check((await summary()).totalSets === 2 && (await current()).habit === 42 && await evaluate('state.trainingRecords[0].training.prescription.sets===2 && state.trainingRecords[0].training.prescription.load===12.5'), 'Configured two-set workout records two actual sets and one habit reward');
@@ -270,7 +309,7 @@ async function runScenarios() {
   });
 
   await scenario('started-day locking and future editing', async () => {
-    await reset(); await evaluate('finishMove(0,"manual");closeOverlay();');
+    await reset({ skills: [60, 60, 60] }); await completeNextAutomatically(0);
     await click('[data-tab="plan"]'); await click('[data-day="0"]');
     await check(await evaluate('document.querySelector("[data-action=choose-exercises]").disabled && [...document.querySelectorAll("[data-plan-type],[data-move-up],[data-move-down],[data-remove-exercise],[data-edit-prescription]")].every(button=>button.disabled)'), 'Partially completed day locks its type, selection, order and prescriptions');
     await evaluate('draftExercisePlan[0]=["crunches"];'); await click('[data-action="save-plan"]');
@@ -278,7 +317,9 @@ async function runScenarios() {
     await evaluate('resetPlanDraft();render();');
     await selectExercises(2, ['crunches']); await tap('[data-action="save-plan"]');
     await check((await current()).exercisePlan[2].join(',') === 'crunches', 'Future day remains editable after today has started');
-    await evaluate('finishMove(1,"auto");finishMove(2,"manual");completeTraining();closeOverlay();');
+    await completeNextAutomatically(1); await completeNextAutomatically(2);
+    await check(await evaluate('state.trainingRecords.length===3 && todayIndices().every(index=>state.finishedMoves.includes(index)) && !state.done'), 'All three planned exercises are actually recorded before completing the locked-day fixture');
+    await tap('[data-action="start-training"]'); await close();
     await click('[data-tab="plan"]'); await click('[data-day="0"]');
     await check(await evaluate('state.done && document.querySelector("[data-action=choose-exercises]").disabled'), 'Completed day remains locked');
     await selectExercises(4, ['pushups']); await tap('[data-action="save-plan"]');
@@ -324,17 +365,22 @@ async function runScenarios() {
     await cdp('Page.reload');
     await waitFor('typeof state!=="undefined" && state.version===4 && state.money===543', 'migrated v2 save');
     const saved = await current();
-    await check(saved.skills.length === 12 && saved.skills.slice(0, 3).join(',') === '40,80,20' && saved.skills.slice(3).every(skill => skill === 0), 'Old three-skill save migrates to twelve skills without changing old values');
+    await check(saved.skills.length === exerciseCount && saved.skills.slice(0, 3).join(',') === '40,80,20' && saved.skills.slice(3).every(skill => skill === 0), 'Old three-skill save expands to the current catalog without changing old values');
     await check(saved.exercisePlan.every(ids => ids.join(',') === defaults.join(',')) && saved.finishedMoves.join(',') === '1' && (await summary()).totalSets === 3, 'Migrated save keeps the original plan and actual completed exercise');
-    await check(await evaluate('JSON.stringify(state.prescriptionPlan)===JSON.stringify(TRAINING.normalizePrescriptionPlan()) && Object.keys(state.trainingProgress).length===12'), 'Legacy save receives default prescriptions and all exercise progress entries');
+    await check(await evaluate('JSON.stringify(state.prescriptionPlan)===JSON.stringify(TRAINING.normalizePrescriptionPlan()) && Object.keys(state.trainingProgress).length===EXERCISES.length'), 'Legacy save receives default prescriptions and all exercise progress entries');
   });
 
   await scenario('import preserves a started day while applying the other weekdays', async () => {
     const imported = Array.from({ length: 7 }, () => ['crunches']);
     const code = 'JN2-' + Buffer.from(JSON.stringify({ w: 'RTRTRTR', p: imported })).toString('base64url');
     for (const completed of [false, true]) {
-      await reset();
-      await evaluate(completed ? 'for(let index=0;index<3;index++)finishMove(index,"manual");completeTraining();closeOverlay();' : 'finishMove(0,"manual");closeOverlay();');
+      await reset({ skills: [60, 60, 60] });
+      await completeNextAutomatically(0);
+      if (completed) {
+        await completeNextAutomatically(1); await completeNextAutomatically(2);
+        await tap('[data-action="start-training"]'); await close();
+      }
+      await check(await evaluate(`state.done===${completed} && state.trainingRecords.length===${completed ? 3 : 1}`), `Import fixture is truly ${completed ? 'completed' : 'partially completed'} before applying another plan`);
       const before = await current();
       await click('[data-tab="plan"]'); await importCode(code);
       await check(await evaluate(`draftPlan[0]==='train' && draftExercisePlan[0].join(',')===${JSON.stringify(defaults.join(','))} && draftExercisePlan.slice(1).every(ids=>ids.join(',')==='crunches') && draftPlan.slice(1).join(',')==='train,rest,train,rest,train,rest'`), `Import preserves ${completed ? 'completed' : 'partially completed'} today and loads the other six days`);
@@ -351,6 +397,7 @@ async function runScenarios() {
     await tap('[data-action="review-today-plan"]');
     await check(await evaluate('tab==="plan" && selectedDay===0 && planIsDirty() && draftExercisePlan[0].join(",")==="crunches" && draftExercisePlan[2].join(",")==="pushups"'), 'Review action returns to today without discarding either draft');
     await click('[data-tab="home"]'); await tap('[data-action="start-training"]'); await tap('[data-execute-saved="start-training"]');
+    await awaitPreparation(0);
     await check(await evaluate('document.querySelector("[data-manual-move]")?.dataset.manualMove==="0" && !document.querySelector("#hold-button")'), 'Choosing the saved plan opens its training preparation before manual timing');
     await tap('[data-manual-move="0"]');
     await check(await evaluate(`!!document.querySelector('#hold-button') && training.i===0 && draftExercisePlan[0].join(',')===${JSON.stringify(defaults.join(','))} && draftExercisePlan[2].join(',')==='pushups' && planIsDirty()`), 'Executing saved training restores only today and preserves future drafts');
@@ -407,7 +454,7 @@ async function runScenarios() {
       await evaluate('Promise.all([...document.images].map(image=>image.decode().catch(()=>{})))');
       await reset(); await selectExercises(0, ['crunches']); await tap('[data-action="save-plan"]');
       await check((await current()).exercisePlan[0].join(',') === 'crunches' && await evaluate('[...document.images].every(image=>image.complete&&image.naturalWidth>0&&image.src.startsWith("data:image/"))'), 'Offline export loads images and saves a custom exercise plan');
-      await click('[data-tab="home"]'); await tap('[data-action="start-training"]'); await tap('[data-manual-move="11"]'); await holdOnce(); await holdOnce(); await tap('[data-action="complete-training"]');
+      await click('[data-tab="home"]'); await tap('[data-action="start-training"]'); await awaitPreparation(11); await tap('[data-manual-move="11"]'); await holdOnce(); await holdOnce(); await tap('[data-action="complete-training"]');
       await check((await summary()).totalSets === 3 && (await summary()).primary[0].id === 'abdominals' && (await current()).done, 'Offline custom plan completes manual training and abdominal accounting');
       await screenshot('plans-offline-crunches-completed');
     });

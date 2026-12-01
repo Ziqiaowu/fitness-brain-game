@@ -37,7 +37,7 @@ test('default IDs preserve the first three exercises and are returned independen
   const ids = api.defaultIds;
   ids.reverse();
   assert.deepEqual(plain(api.defaultIds), legacyIds);
-  assert.equal(api.maxShareLength, 10000);
+  assert.equal(api.maxShareLength, 20000);
   assert.equal(api.maxDailyExercises, 5);
 });
 
@@ -100,7 +100,7 @@ test('JN2 round trip preserves selected order and rest-day choices without mutat
   const before = JSON.stringify({ week, plan });
   const code = api.encodeShare(week, plan);
   assert.match(code, /^JN2-[A-Za-z0-9_-]+$/);
-  assert.ok(code.length <= 10000);
+  assert.ok(code.length <= api.maxShareLength);
   assert.equal(JSON.stringify({ week, plan }), before);
   const independentPayload = JSON.parse(Buffer.from(code.slice(4), 'base64url').toString('ascii'));
   assert.deepEqual(independentPayload, { w: 'TRTRTRR', p: plan });
@@ -163,13 +163,13 @@ test('invalid week shapes are rejected rather than silently rewritten', () => {
 
 test('oversized share strings and oversized encoded plans both fail before acceptance', () => {
   const { api, root, catalog } = fixture();
-  assert.throws(() => api.parseShare('JN2-' + 'A'.repeat(10000)), /10000/);
-  assert.throws(() => api.parseShare(' '.repeat(10000) + 'JN1-TRTRTRR'), /10000/);
-  const longId = 'long_' + 'a'.repeat(8000);
+  assert.throws(() => api.parseShare('JN2-' + 'A'.repeat(api.maxShareLength)), /20000/);
+  assert.throws(() => api.parseShare(' '.repeat(api.maxShareLength) + 'JN1-TRTRTRR'), /20000/);
+  const longId = 'long_' + 'a'.repeat(api.maxShareLength);
   root.FitnessMuscles = { ...root.FitnessMuscles, exercises: [...catalog, { id: longId }] };
   const plan = api.normalizePlan();
   plan[0] = [longId];
-  assert.throws(() => api.encodeShare(week, plan), /10000/);
+  assert.throws(() => api.encodeShare(week, plan), /20000/);
 });
 
 test('skills extend old three-item saves, clamp finite values, and ignore invalid/extra entries', () => {
