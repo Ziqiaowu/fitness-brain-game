@@ -127,7 +127,7 @@ const summary = () => evaluate('FitnessMuscles.summarize(state.trainingRecords)'
 const close = () => click('#overlay [data-action="close"]');
 
 async function reset(overrides = {}) {
-  await evaluate(`closeOverlay();state=Object.assign(freshState(),${JSON.stringify(overrides)});resetPlanDraft();selectedDay=dayIndex();tab='home';save();render();`);
+  await evaluate(`closeOverlay();pendingTraining=null;state=Object.assign(freshState(),${JSON.stringify(overrides)});resetPlanDraft();selectedDay=dayIndex();tab='home';save();render();`);
 }
 
 async function selectExercises(day, ids) {
@@ -154,7 +154,8 @@ async function runScenarios() {
   await scenario('default workout and new-exercise skills', async () => {
     await reset();
     const saved = await current();
-    await check(saved.version === 3 && saved.exercisePlan.length === 7 && saved.exercisePlan.every(ids => JSON.stringify(ids) === JSON.stringify(defaults)), 'Default weekday selections preserve the original three exercises');
+    await check(saved.version === 4 && saved.exercisePlan.length === 7 && saved.exercisePlan.every(ids => JSON.stringify(ids) === JSON.stringify(defaults)), 'Default weekday selections preserve the original three exercises');
+    await check(saved.prescriptionPlan.length === 7 && saved.prescriptionPlan.every(day => Object.keys(day).length === 12 && Object.values(day).every(p => p.sets === 3 && p.reps === 8 && p.rir === 2)), 'Default prescriptions cover all twelve exercises independently for seven days');
     await check(saved.skills.length === 12 && saved.skills.slice(0, 3).join(',') === '20,40,20' && saved.skills.slice(3).every(skill => skill === 0), 'New catalog skills start at zero and preserve original skill values');
     await check(await evaluate('document.querySelectorAll(".exercise-chip").length===3 && todayIndices().join(",")==="0,1,2"'), 'Home and executable default plan show three exercises, not the whole catalog');
   });
@@ -168,6 +169,8 @@ async function runScenarios() {
     await click('[data-tab="home"]');
     await check(await evaluate('document.querySelectorAll(".exercise-chip").length===1 && document.querySelector(".exercise-chip").textContent.includes("卷腹") && todayIndices().join(",")==="11"'), 'Home uses the chosen one-exercise plan');
     await tap('[data-action="start-training"]');
+    await check(await evaluate('document.querySelector("[data-manual-move]")?.dataset.manualMove==="11" && !document.querySelector("[data-auto-move]") && !document.querySelector("#hold-button") && document.querySelector(".selfweight-label").textContent.includes("自重")'), 'New exercise first opens the bodyweight training preparation sheet without auto mode');
+    await tap('[data-manual-move="11"]');
     await check(await evaluate('!!document.querySelector("#hold-button") && !document.querySelector("[data-auto-move]") && document.querySelector(".training-top").textContent.includes("1 / 1") && document.querySelector(".training-targets").textContent.includes("腹肌")'), 'Unfamiliar crunches open manual training with the correct one-exercise denominator');
     await screenshot('plans-crunches-manual');
     await holdOnce(); await holdOnce();
@@ -225,6 +228,34 @@ async function runScenarios() {
     await close();
   });
 
+  await scenario('prescription editing, inline explanation and configured execution', async () => {
+    await reset(); await click('[data-tab="plan"]');
+    await tap('[data-edit-prescription="bodyweight_squat"]');
+    await check(await evaluate('!document.querySelector("#prescription-load") && document.querySelector(".prescription-bodyweight").textContent.includes("自重") && state.prescriptionPlan[0].bodyweight_squat.load===0'), 'Bodyweight prescription editor uses selfweight without a kilogram input');
+    await close();
+    await selectExercises(0, ['machine_chest_press']);
+    await tap('[data-edit-prescription="machine_chest_press"]');
+    await fill('#prescription-sets', '2'); await fill('#prescription-reps', '10'); await fill('#prescription-load', '12.5'); await fill('#prescription-rir', '3');
+    await tap('.prescription-help summary');
+    await check(await evaluate('document.querySelector(".prescription-help").open && document.querySelector("#prescription-load").value==="12.5" && document.querySelector("#prescription-sets").value==="2" && document.querySelector("#prescription-reps").value==="10" && document.querySelector("#prescription-rir").value==="3"'), 'Inline RIR/RM explanation preserves every unsubmitted field');
+    await close();
+    await check(await evaluate('draftPrescriptionPlan[0].machine_chest_press.sets===3 && draftPrescriptionPlan[0].machine_chest_press.load===20'), 'Cancelling the editor leaves the saved prescription draft unchanged');
+    await tap('[data-edit-prescription="machine_chest_press"]');
+    await fill('#prescription-sets', '2'); await fill('#prescription-reps', '10'); await fill('#prescription-load', '12.5'); await fill('#prescription-rir', '3');
+    await tap('[data-action="apply-prescription"]');
+    await check(await evaluate('draftPrescriptionPlan[0].machine_chest_press.sets===2 && state.prescriptionPlan[0].machine_chest_press.sets===3 && draftPrescriptionPlan[2].machine_chest_press.sets===3 && document.querySelector(".plan-actions-heading").textContent.includes("1 个动作 · 2 组") && document.querySelector(".prescription-meta").textContent.includes("12.5 kg")'), 'Applied prescription changes only the selected weekday draft and updates its set total');
+    await tap('[data-action="save-plan"]');
+    await cdp('Page.reload');
+    await waitFor('typeof state!=="undefined" && state.prescriptionPlan?.[0]?.machine_chest_press?.sets===2', 'saved prescription survives reload');
+    await check(await evaluate('state.prescriptionPlan[0].machine_chest_press.reps===10 && state.prescriptionPlan[0].machine_chest_press.load===12.5 && state.prescriptionPlan[0].machine_chest_press.rir===3 && !planIsDirty()'), 'Saved sets, reps, load and RIR all survive reload');
+    await tap('[data-action="start-training"]');
+    await check(await evaluate('pendingTraining.prescription.sets===2 && document.querySelector("#session-load").value==="12.5" && document.querySelector("#session-reps").value==="10" && document.querySelector("#session-rir").value==="3"'), 'Training preparation reads every saved prescription field');
+    await tap('[data-auto-move="1"]'); await tap('[data-action="complete-training"]');
+    await check((await summary()).totalSets === 2 && (await current()).habit === 42 && await evaluate('state.trainingRecords[0].training.prescription.sets===2 && state.trainingRecords[0].training.prescription.load===12.5'), 'Configured two-set workout records two actual sets and one habit reward');
+    await close(); await click('[data-tab="plan"]');
+    await check(await evaluate('document.querySelector("[data-edit-prescription]").disabled'), 'Completed day locks the prescription editor');
+  });
+
   await scenario('unsaved draft remains explicit across tabs', async () => {
     await reset(); await selectExercises(0, ['crunches']);
     await check(await evaluate('planIsDirty() && document.querySelector(".plan-save-hint").textContent.includes("草稿")'), 'Unsaved plan clearly displays draft status');
@@ -241,7 +272,7 @@ async function runScenarios() {
   await scenario('started-day locking and future editing', async () => {
     await reset(); await evaluate('finishMove(0,"manual");closeOverlay();');
     await click('[data-tab="plan"]'); await click('[data-day="0"]');
-    await check(await evaluate('document.querySelector("[data-action=choose-exercises]").disabled && [...document.querySelectorAll("[data-plan-type],[data-move-up],[data-move-down],[data-remove-exercise]")].every(button=>button.disabled)'), 'Partially completed day locks its type, selection and order');
+    await check(await evaluate('document.querySelector("[data-action=choose-exercises]").disabled && [...document.querySelectorAll("[data-plan-type],[data-move-up],[data-move-down],[data-remove-exercise],[data-edit-prescription]")].every(button=>button.disabled)'), 'Partially completed day locks its type, selection, order and prescriptions');
     await evaluate('draftExercisePlan[0]=["crunches"];'); await click('[data-action="save-plan"]');
     await check((await current()).exercisePlan[0].join(',') === defaults.join(','), 'Save guard rejects a direct change to an already-started day');
     await evaluate('resetPlanDraft();render();');
@@ -254,39 +285,48 @@ async function runScenarios() {
     await check((await current()).exercisePlan[4].join(',') === 'pushups', 'Future day remains editable after today is complete');
   });
 
-  await scenario('JN2 roundtrip, JN1 compatibility and rejected payloads', async () => {
+  await scenario('JN3 roundtrip, JN1/JN2 compatibility and rejected payloads', async () => {
     await reset(); await selectExercises(0, ['crunches']); await selectExercises(2, ['pushups', 'bodyweight_squat']);
+    await click('[data-edit-prescription="pushups"]');
+    await fill('#prescription-sets', '2'); await fill('#prescription-reps', '12'); await fill('#prescription-rir', '3');
+    await tap('[data-action="apply-prescription"]');
     await tap('[data-action="save-plan"]');
-    const expected = await evaluate('({week:[...state.week],exercisePlan:state.exercisePlan.map(ids=>[...ids])})');
+    const expected = await evaluate('JSON.parse(JSON.stringify({week:state.week,exercisePlan:state.exercisePlan,prescriptionPlan:state.prescriptionPlan}))');
     await click('[data-action="share"]');
     const code = await evaluate('document.querySelector("#share-code").value');
-    await check(code.startsWith('JN2-'), 'New share codes use the JN2 format');
+    await check(code.startsWith('JN3-'), 'New share codes use the JN3 format');
     await close(); await reset(); await click('[data-tab="plan"]'); await importCode(code);
-    await check(await evaluate(`planIsDirty() && JSON.stringify(draftExercisePlan)===${JSON.stringify(JSON.stringify(expected.exercisePlan))} && state.exercisePlan[0].length===3`), 'JN2 import fills a reviewable draft without immediately changing active plans');
+    await check(await evaluate(`planIsDirty() && JSON.stringify(draftExercisePlan)===${JSON.stringify(JSON.stringify(expected.exercisePlan))} && JSON.stringify(draftPrescriptionPlan)===${JSON.stringify(JSON.stringify(expected.prescriptionPlan))} && state.exercisePlan[0].length===3 && state.prescriptionPlan[2].pushups.sets===3`), 'JN3 import fills reviewable action and prescription drafts without immediately changing active plans');
     await tap('[data-action="save-plan"]');
     const roundtrip = await current();
-    await check(JSON.stringify(roundtrip.exercisePlan) === JSON.stringify(expected.exercisePlan) && JSON.stringify(roundtrip.week) === JSON.stringify(expected.week), 'JN2 roundtrip preserves all weekdays, selections and order');
+    await check(JSON.stringify(roundtrip.exercisePlan) === JSON.stringify(expected.exercisePlan) && JSON.stringify(roundtrip.week) === JSON.stringify(expected.week) && JSON.stringify(roundtrip.prescriptionPlan) === JSON.stringify(expected.prescriptionPlan), 'JN3 roundtrip preserves all weekdays, selections, order and prescription values');
+    const legacy2 = 'JN2-' + Buffer.from(JSON.stringify({ w: 'TRTRTRR', p: expected.exercisePlan })).toString('base64url');
+    await importCode(legacy2); await tap('[data-action="save-plan"]');
+    await check(await evaluate(`JSON.stringify(state.exercisePlan)===${JSON.stringify(JSON.stringify(expected.exercisePlan))} && JSON.stringify(state.prescriptionPlan)===JSON.stringify(TRAINING.normalizePrescriptionPlan())`), 'JN2 preserves selected exercises while supplying default prescriptions');
     await importCode('jn1-trrtrtr'); await tap('[data-action="save-plan"]');
-    await check((await current()).week.join(',') === 'train,rest,rest,train,rest,train,rest' && (await current()).exercisePlan.every(ids => ids.join(',') === defaults.join(',')), 'Legacy JN1 shares still import with the default three exercises');
+    await check((await current()).week.join(',') === 'train,rest,rest,train,rest,train,rest' && (await current()).exercisePlan.every(ids => ids.join(',') === defaults.join(',')) && await evaluate('JSON.stringify(state.prescriptionPlan)===JSON.stringify(TRAINING.normalizePrescriptionPlan())'), 'Legacy JN1 shares still import default exercises and prescriptions');
     const invalidPlan = Array.from({ length: 7 }, () => [...defaults]);
     invalidPlan[0] = ['unknown_exercise'];
     const unknown = 'JN2-' + Buffer.from(JSON.stringify({ w: 'TRTRTRR', p: invalidPlan })).toString('base64url');
-    for (const invalid of ['JN2-?', unknown]) {
-      const before = await evaluate('JSON.stringify([state.week,state.exercisePlan,draftPlan,draftExercisePlan])');
+    const invalidPrescriptions = structuredClone(expected.prescriptionPlan); invalidPrescriptions[0].crunches.sets = 99;
+    const invalid3 = 'JN3-' + Buffer.from(JSON.stringify({ w: 'TRTRTRR', p: expected.exercisePlan, q: invalidPrescriptions })).toString('base64url');
+    for (const invalid of ['JN2-?', unknown, invalid3]) {
+      const before = await evaluate('JSON.stringify([state.week,state.exercisePlan,state.prescriptionPlan,draftPlan,draftExercisePlan,draftPrescriptionPlan])');
       await importCode(invalid);
-      await check(await evaluate(`!document.querySelector('#overlay').hidden && JSON.stringify([state.week,state.exercisePlan,draftPlan,draftExercisePlan])===${JSON.stringify(before)}`), 'Invalid share changes neither active plan nor draft: ' + (invalid === unknown ? 'unknown exercise' : 'malformed payload'));
+      await check(await evaluate(`!document.querySelector('#overlay').hidden && JSON.stringify([state.week,state.exercisePlan,state.prescriptionPlan,draftPlan,draftExercisePlan,draftPrescriptionPlan])===${JSON.stringify(before)}`), 'Invalid share changes neither active plan nor draft: ' + (invalid === unknown ? 'unknown exercise' : invalid === invalid3 ? 'illegal JN3 prescription' : 'malformed payload'));
       await close();
     }
   });
 
   await scenario('v2 save migration expands skills and preserves legacy execution', async () => {
     await reset();
-    await evaluate(`(() => {const saved={...freshState(),version:2,money:543,skills:[40,80,20],finishedMoves:[1],trainingRecords:[{type:'workout',exerciseId:'machine_chest_press',mode:'manual',sets:3}]};delete saved.exercisePlan;localStorage.setItem(STORAGE,JSON.stringify(saved));})()`);
+    await evaluate(`(() => {const saved={...freshState(),version:2,money:543,skills:[40,80,20],finishedMoves:[1],trainingRecords:[{type:'workout',exerciseId:'machine_chest_press',mode:'manual',sets:3}]};delete saved.exercisePlan;delete saved.prescriptionPlan;delete saved.trainingProgress;localStorage.setItem(STORAGE,JSON.stringify(saved));})()`);
     await cdp('Page.reload');
-    await waitFor('typeof state!=="undefined" && state.version===3 && state.money===543', 'migrated v2 save');
+    await waitFor('typeof state!=="undefined" && state.version===4 && state.money===543', 'migrated v2 save');
     const saved = await current();
     await check(saved.skills.length === 12 && saved.skills.slice(0, 3).join(',') === '40,80,20' && saved.skills.slice(3).every(skill => skill === 0), 'Old three-skill save migrates to twelve skills without changing old values');
     await check(saved.exercisePlan.every(ids => ids.join(',') === defaults.join(',')) && saved.finishedMoves.join(',') === '1' && (await summary()).totalSets === 3, 'Migrated save keeps the original plan and actual completed exercise');
+    await check(await evaluate('JSON.stringify(state.prescriptionPlan)===JSON.stringify(TRAINING.normalizePrescriptionPlan()) && Object.keys(state.trainingProgress).length===12'), 'Legacy save receives default prescriptions and all exercise progress entries');
   });
 
   await scenario('import preserves a started day while applying the other weekdays', async () => {
@@ -311,6 +351,8 @@ async function runScenarios() {
     await tap('[data-action="review-today-plan"]');
     await check(await evaluate('tab==="plan" && selectedDay===0 && planIsDirty() && draftExercisePlan[0].join(",")==="crunches" && draftExercisePlan[2].join(",")==="pushups"'), 'Review action returns to today without discarding either draft');
     await click('[data-tab="home"]'); await tap('[data-action="start-training"]'); await tap('[data-execute-saved="start-training"]');
+    await check(await evaluate('document.querySelector("[data-manual-move]")?.dataset.manualMove==="0" && !document.querySelector("#hold-button")'), 'Choosing the saved plan opens its training preparation before manual timing');
+    await tap('[data-manual-move="0"]');
     await check(await evaluate(`!!document.querySelector('#hold-button') && training.i===0 && draftExercisePlan[0].join(',')===${JSON.stringify(defaults.join(','))} && draftExercisePlan[2].join(',')==='pushups' && planIsDirty()`), 'Executing saved training restores only today and preserves future drafts');
     await click('[data-action="leave-training"]');
     await reset({ day: 9 }); await selectExercises(1, ['crunches']); await selectExercises(2, ['pushups']);
@@ -341,6 +383,16 @@ async function runScenarios() {
       await evaluate('document.querySelector(".sheet").scrollTop=0');
       await screenshot(`plans-picker-${width}`);
       await tap('.sheet-actions [data-action="close"]');
+      await tap('[data-edit-prescription="dumbbell_shoulder_press"]');
+      await fill('#prescription-load', '7'); await tap('.prescription-help summary');
+      await check(await evaluate('document.querySelector(".sheet").scrollWidth<=document.querySelector(".sheet").clientWidth && document.documentElement.scrollWidth<=innerWidth && document.querySelector("#prescription-load").value==="7"'), `Prescription editor and expanded explanation fit without losing input: ${width}px`);
+      point = await buttonPoint('[data-action="apply-prescription"]');
+      await check(point.visible && point.hit, `Prescription apply button is reachable: ${width}px`);
+      point = await buttonPoint('.sheet-actions [data-action="close"]');
+      await check(point.visible && point.hit, `Prescription cancel button is reachable: ${width}px`);
+      await evaluate('document.querySelector(".sheet").scrollTop=0');
+      await screenshot(`plans-prescription-${width}`);
+      await tap('.sheet-actions [data-action="close"]');
     }
   });
 
@@ -355,7 +407,7 @@ async function runScenarios() {
       await evaluate('Promise.all([...document.images].map(image=>image.decode().catch(()=>{})))');
       await reset(); await selectExercises(0, ['crunches']); await tap('[data-action="save-plan"]');
       await check((await current()).exercisePlan[0].join(',') === 'crunches' && await evaluate('[...document.images].every(image=>image.complete&&image.naturalWidth>0&&image.src.startsWith("data:image/"))'), 'Offline export loads images and saves a custom exercise plan');
-      await click('[data-tab="home"]'); await tap('[data-action="start-training"]'); await holdOnce(); await holdOnce(); await tap('[data-action="complete-training"]');
+      await click('[data-tab="home"]'); await tap('[data-action="start-training"]'); await tap('[data-manual-move="11"]'); await holdOnce(); await holdOnce(); await tap('[data-action="complete-training"]');
       await check((await summary()).totalSets === 3 && (await summary()).primary[0].id === 'abdominals' && (await current()).done, 'Offline custom plan completes manual training and abdominal accounting');
       await screenshot('plans-offline-crunches-completed');
     });

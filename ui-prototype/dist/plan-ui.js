@@ -1,23 +1,27 @@
 // Plan editing uses drafts; only Save applies a draft to the active game.
 let pickerState = null;
+let prescriptionEditorState = null;
 function resetPlanDraft() {
   draftPlan = [...state.week];
   draftExercisePlan = state.exercisePlan.map(ids => [...ids]);
+  draftPrescriptionPlan = TRAINING.normalizePrescriptionPlan(state.prescriptionPlan);
+  prescriptionEditorState = null;
 }
 function planIsDirty() {
-  return JSON.stringify([draftPlan,draftExercisePlan]) !== JSON.stringify([state.week,state.exercisePlan]);
+  return JSON.stringify([draftPlan,draftExercisePlan,draftPrescriptionPlan]) !== JSON.stringify([state.week,state.exercisePlan,state.prescriptionPlan]);
 }
 function todayDraftDiffers() {
   const day=dayIndex();
-  return draftPlan[day]!==state.week[day]||JSON.stringify(draftExercisePlan[day])!==JSON.stringify(state.exercisePlan[day]);
+  return draftPlan[day]!==state.week[day]||JSON.stringify(draftExercisePlan[day])!==JSON.stringify(state.exercisePlan[day])||JSON.stringify(draftPrescriptionPlan[day])!==JSON.stringify(state.prescriptionPlan[day]);
 }
 function keepTodayDraft() {
   const day=dayIndex();
   draftPlan[day]=state.week[day];
   draftExercisePlan[day]=[...state.exercisePlan[day]];
+  draftPrescriptionPlan[day]=TRAINING.normalizePrescriptionPlan(state.prescriptionPlan)[day];
 }
 function pendingPlanSheet(nextAction) {
-  openSheet('今天的安排还没保存', `<p>你改过今天的计划。先确认动作安排，再开始执行。</p><button class="primary" data-action="review-today-plan">检查今日安排</button><button class="text-button full" data-execute-saved="${nextAction}">按已保存的安排执行</button>`);
+  openSheet('今天的安排还没保存', `<p>你改过今天的计划。先确认动作、负重与余力安排，再开始执行。</p><button class="primary" data-action="review-today-plan">检查今日安排</button><button class="text-button full" data-execute-saved="${nextAction}">按已保存的安排执行</button>`);
 }
 function planDayLocked(day) {
   return day === dayIndex() && (state.done || state.trainingRecords.some(record => record.type === 'workout'));
@@ -25,6 +29,7 @@ function planDayLocked(day) {
 function planView() {
   const train = draftPlan[selectedDay] === 'train';
   const ids = draftExercisePlan[selectedDay];
+  const totalSets = ids.reduce((sum,id)=>sum+TRAINING.normalizePrescription(id,draftPrescriptionPlan[selectedDay][id]).sets,0);
   const locked = planDayLocked(selectedDay);
   const dirty = planIsDirty();
   return `<div class="page plan-page">${head('YOUR ROUTINE', '这一周，按你的想法练', '每个训练日，都可以有自己的动作安排。', '<button class="text-button" data-action="share">分享</button>')}
@@ -32,15 +37,43 @@ function planView() {
     <div class="week-grid" role="group" aria-label="选择一周中的某一天">${DAYS.map((day,i)=>`<button class="day-cell ${draftPlan[i]} ${i===selectedDay?'selected':''}" data-day="${i}" aria-pressed="${i===selectedDay}"><span>周${day}</span><span class="day-type">${draftPlan[i]==='train'?'练':'休'}</span><span class="day-dot"></span></button>`).join('')}</div>
     <div class="week-summary"><span>${draftPlan.filter(day=>day==='train').length} 天训练 / ${draftPlan.filter(day=>day==='rest').length} 天恢复</span><span>每周重复</span></div>
     <div class="plan-detail"><div class="plan-day-heading"><h3>周${DAYS[selectedDay]}的安排</h3>${train?`<button class="text-button" data-action="choose-exercises" ${locked?'disabled':''}>选择动作</button>`:''}</div><div class="segmented"><button class="${train?'selected':''}" data-plan-type="train" aria-pressed="${train}" ${locked?'disabled':''}>训练日</button><button class="${!train?'selected':''}" data-plan-type="rest" aria-pressed="${!train}" ${locked?'disabled':''}>恢复休息</button></div>
-    ${locked?'<p class="plan-lock">今天已开始执行，动作和顺序已锁定。可以继续调整其他日期。</p>':''}
-    ${train?`<div class="plan-actions-heading"><div><strong>${ids.length} 个动作 · ${ids.length*3} 组</strong><p>训练约 ${ids.length*20} 分钟</p></div></div>
+    ${locked?'<p class="plan-lock">今天已开始执行，动作、顺序与训练配置已锁定。可以继续调整其他日期。</p>':''}
+    ${train?`<div class="plan-actions-heading"><div><strong>${ids.length} 个动作 · ${totalSets} 组</strong><p>按每个动作的安排逐组完成</p></div></div>
     <ol class="planned-exercises">${ids.map((id,position)=>{
       const index=EXERCISES.findIndex(exercise=>exercise.id===id), exercise=EXERCISES[index];
-      return `<li class="planned-exercise" data-planned-id="${id}"><div class="planned-exercise-heading"><span class="plan-rank">${position+1}</span><div><button class="exercise-link" data-exercise="${index}">${exercise.nameZh}</button><p class="plan-target">主练 · ${exercise.primaryMuscles.map(muscle=>MUSCLES.labels[muscle]).join('、')}</p><p class="plan-exercise-meta">${exercise.equipmentZh} · ${exercise.sets} 组 × ${exercise.reps} 次</p><p class="plan-exercise-meta">熟练度 ${state.skills[index]} / 100 · ${state.skills[index]>=40?'可自动做组':'手动磨合'}</p></div></div><div class="plan-row-actions"><button data-move-up="${position}" aria-label="将${exercise.nameZh}上移" ${locked||position===0?'disabled':''}>↑ 上移</button><button data-move-down="${position}" aria-label="将${exercise.nameZh}下移" ${locked||position===ids.length-1?'disabled':''}>↓ 下移</button><button data-remove-exercise="${id}" aria-label="移除${exercise.nameZh}" ${locked?'disabled':''}>移除</button></div></li>`;
+      const prescription=TRAINING.normalizePrescription(id,draftPrescriptionPlan[selectedDay][id]), profile=TRAINING.profile(id);
+      const loadLabel=profile.kind==='bodyweight'?'自重':`${prescription.load} ${profile.unitLabel}`;
+      return `<li class="planned-exercise" data-planned-id="${id}"><div class="planned-exercise-heading"><span class="plan-rank">${position+1}</span><div><button class="exercise-link" data-exercise="${index}">${exercise.nameZh}</button><p class="plan-target">主练 · ${exercise.primaryMuscles.map(muscle=>MUSCLES.labels[muscle]).join('、')}</p><p class="plan-exercise-meta prescription-meta">${escapeHTML(loadLabel)} · ${prescription.sets} 组 × ${prescription.reps} 次 · RIR ${prescription.rir}</p><p class="plan-exercise-meta">熟练度 ${state.skills[index]} / 100 · ${state.skills[index]>=40?'可自动做组':'手动磨合'}</p></div></div><div class="plan-row-actions"><button class="prescription-edit" data-edit-prescription="${id}" ${locked?'disabled':''}>负重与余力</button><button data-move-up="${position}" aria-label="将${exercise.nameZh}上移" ${locked||position===0?'disabled':''}>↑ 上移</button><button data-move-down="${position}" aria-label="将${exercise.nameZh}下移" ${locked||position===ids.length-1?'disabled':''}>↓ 下移</button><button data-remove-exercise="${id}" aria-label="移除${exercise.nameZh}" ${locked?'disabled':''}>移除</button></div></li>`;
     }).join('')}</ol><p class="hint">每次可选 1～5 个动作。新动作先手操，熟练后再自动做组。</p>`:'<p class="hint">轻松散步，照常吃饭，留足睡眠。切回训练日时，会保留这一天之前选好的动作。</p>'}
     </div></section>
     <section class="paper-card"><div class="card-heading"><h3>什么时候可以托管？</h3><span class="tag ${autoReady()?'gold-tag':''}">${autoReady()?'已就绪':'培养中'}</span></div><div class="unlock-steps"><div><span class="check ${state.habit>=60?'':'empty'}">${state.habit>=60?'✓':''}</span><span>习惯稳定度达到 60 · 当前 ${state.habit}</span></div><div><span class="check ${plannedSkillsReady()?'':'empty'}">${plannedSkillsReady()?'✓':''}</span><span>已保存计划中的动作熟练度都达到 40</span></div><div><span class="check ${state.planHits>=3?'':'empty'}">${state.planHits>=3?'✓':''}</span><span>最近 4 次计划训练至少完成 3 次</span></div></div><p class="hint-block">换入新动作后，需要先亲手练熟。未选入计划的动作不会影响托管解锁。</p></section>
-    <button class="text-button full" data-action="import">导入朋友的计划</button>${dirty?'<button class="text-button full" data-action="reset-plan-draft">恢复已保存的计划</button>':''}<div class="plan-savebar"><p class="plan-save-hint">${dirty?'修改仍是草稿，保存后用于今日训练。':'保存后可分享训练日、动作和顺序。'}</p><button class="primary" data-action="save-plan">保存周计划</button></div></div>`;
+    <button class="text-button full" data-action="import">导入朋友的计划</button>${dirty?'<button class="text-button full" data-action="reset-plan-draft">恢复已保存的计划</button>':''}<div class="plan-savebar"><p class="plan-save-hint">${dirty?'修改仍是草稿，保存后用于对应日期的训练。':'保存后可分享动作、顺序、负重与余力。'}</p><button class="primary" data-action="save-plan">保存周计划</button></div></div>`;
+}
+function openPrescriptionEditor(id) {
+  if(draftPlan[selectedDay]!=='train'||planDayLocked(selectedDay)||!draftExercisePlan[selectedDay].includes(id))return;
+  const exercise=EXERCISES.find(value=>value.id===id);
+  if(!exercise)return;
+  const profile=TRAINING.profile(id), value=TRAINING.normalizePrescription(id,draftPrescriptionPlan[selectedDay][id]);
+  prescriptionEditorState={day:selectedDay,id};
+  const options=(min,max,current,suffix='')=>Array.from({length:max-min+1},(_,i)=>{const n=min+i;return `<option value="${n}" ${n===current?'selected':''}>${n}${suffix}</option>`;}).join('');
+  openSheet(`${exercise.nameZh} · 负重与余力`, `<p class="hint">周${DAYS[selectedDay]}的动作配置。先应用到草稿，再保存周计划。</p><div class="prescription-fields"><label for="prescription-sets">计划组数<select id="prescription-sets">${options(1,4,value.sets,' 组')}</select></label><label for="prescription-reps">每组目标次数<select id="prescription-reps">${options(6,15,value.reps,' 次')}</select></label>${profile.kind==='weighted'?`<label class="prescription-wide" for="prescription-load">负重 · ${escapeHTML(profile.unitLabel)}<input id="prescription-load" type="number" inputmode="decimal" min="${profile.min}" max="${profile.max}" step="${profile.step}" value="${value.load}" required><small>可选 ${profile.min}～${profile.max} ${escapeHTML(profile.unitLabel)}，每次调整 ${profile.step} ${escapeHTML(profile.unitLabel)}。</small></label>`:'<div class="prescription-bodyweight prescription-wide"><span>负重</span><strong>自重</strong><p>以动作质量、次数和余力调整安排，不填写器械公斤数。</p></div>'}<label class="prescription-wide" for="prescription-rir">目标余力 RIR<select id="prescription-rir">${options(0,4,value.rir)}</select></label></div><p class="hint-block">RIR 表示按相同动作标准，还能再做几次。例如 RIR 2，就是预计还能做 2 次。RIR 0 不是必需目标。</p><details class="prescription-help"><summary>RIR 和 RM 有什么区别？</summary><p>RIR 是这组结束时还剩几次余力。1RM 是按该动作标准最多完成 1 次的负重，8RM 则是最多完成 8 次的负重。计划写 8 次，不代表每组都要做到 8RM。</p></details><div class="sheet-actions"><button class="primary" data-action="apply-prescription">应用到计划草稿</button><button class="text-button full" data-action="close">取消，保留原配置</button></div>`);
+}
+function applyPrescriptionEditor() {
+  if(!prescriptionEditorState)return;
+  const {day,id}=prescriptionEditorState;
+  if(planDayLocked(day)||draftPlan[day]!=='train'||!draftExercisePlan[day].includes(id))return;
+  const fields=['sets','reps','rir'];
+  if(fields.some(field=>!$(`#prescription-${field}`)))return;
+  const profile=TRAINING.profile(id), loadInput=$('#prescription-load');
+  if(profile.kind==='weighted'&&(!loadInput||!loadInput.reportValidity()))return;
+  const value={sets:Number($('#prescription-sets').value),reps:Number($('#prescription-reps').value),load:profile.kind==='bodyweight'?0:Number(loadInput.value),rir:Number($('#prescription-rir').value)};
+  const normalized=TRAINING.normalizePrescription(id,value);
+  if(Object.keys(value).some(field=>!Number.isFinite(value[field])||value[field]!==normalized[field])){toast('请使用有效的组数、次数、负重与余力');return;}
+  draftPrescriptionPlan[day][id]={...normalized};
+  prescriptionEditorState=null;
+  closeOverlay();render(true);
+  $(`[data-edit-prescription="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
+  toast('已更新训练配置草稿，保存周计划后生效');
 }
 function openExercisePicker() {
   if(draftPlan[selectedDay]!=='train'||planDayLocked(selectedDay))return;

@@ -5,6 +5,8 @@ import vm from 'node:vm';
 
 const exerciseCode = await readFile(new URL('../dist/data/exercise-muscles.js', import.meta.url), 'utf8');
 const planCode = await readFile(new URL('../dist/plans.js', import.meta.url), 'utf8');
+const trainingCode = await readFile(new URL('../dist/training.js', import.meta.url), 'utf8');
+const planUiCode = await readFile(new URL('../dist/plan-ui.js', import.meta.url), 'utf8');
 const plain = value => JSON.parse(JSON.stringify(value));
 const week = ['train', 'rest', 'train', 'rest', 'train', 'rest', 'rest'];
 const legacyIds = ['bodyweight_squat', 'machine_chest_press', 'wide_grip_lat_pulldown'];
@@ -19,13 +21,14 @@ function fixture({ extend = true, window = true } = {}) {
     root.FitnessMuscles = { ...root.FitnessMuscles, exercises: catalog };
   }
   vm.runInContext(planCode, context, { filename: 'plans.js' });
+  vm.runInContext(trainingCode, context, { filename: 'training.js' });
   return { api: root.FitnessPlans, root, catalog, context };
 }
 
-function share(payload) {
+function share(payload, version = 2) {
   // Node's independent implementation makes malformed/foreign payload tests
   // independent from the production codec.
-  return 'JN2-' + Buffer.from(JSON.stringify(payload), 'ascii').toString('base64url');
+  return 'JN' + version + '-' + Buffer.from(JSON.stringify(payload), 'ascii').toString('base64url');
 }
 
 test('default IDs preserve the first three exercises and are returned independently', () => {
@@ -102,7 +105,8 @@ test('JN2 round trip preserves selected order and rest-day choices without mutat
   const independentPayload = JSON.parse(Buffer.from(code.slice(4), 'base64url').toString('ascii'));
   assert.deepEqual(independentPayload, { w: 'TRTRTRR', p: plan });
   const restored = api.parseShare(' \n' + code + '\t');
-  assert.deepEqual(plain(restored), { week, exercisePlan: plan });
+  assert.deepEqual(plain(restored.week), week);
+  assert.deepEqual(plain(restored.exercisePlan), plan);
   assert.deepEqual(plain(api.parseShare('jn2-' + code.slice(4))), plain(restored));
   assert.equal(api.encodeShare(restored.week, restored.exercisePlan), code);
   restored.exercisePlan[1].push(ids[2]);
@@ -231,4 +235,189 @@ test('the module also runs with globalThis and no DOM, Buffer, or base64 globals
   assert.equal(vm.runInContext('typeof atob', context), 'undefined');
   const restored = api.parseShare(api.encodeShare(week, api.normalizePlan()));
   assert.deepEqual(plain(restored.week), week);
+});
+
+test('JN1 and JN2 supply independent default prescriptions without changing the legacy wire format', () => {
+  const { api, root, catalog } = fixture();
+  const defaults = root.FitnessTraining.normalizePrescriptionPlan();
+  const plan = api.normalizePlan();
+  for (const code of ['JN1-TRTRTRR', api.encodeShare(week, plan)]) {
+    const parsed = api.parseShare(code);
+    assert.deepEqual(plain(parsed.prescriptionPlan), plain(defaults));
+    parsed.prescriptionPlan[0][catalog[0].id].sets = 4;
+    assert.equal(parsed.prescriptionPlan[1][catalog[0].id].sets, defaults[1][catalog[0].id].sets);
+    assert.deepEqual(plain(api.parseShare(code).prescriptionPlan), plain(defaults));
+  }
+  assert.match(api.encodeShare(week, plan), /^JN2-/);
+  assert.equal(Object.hasOwn(api.snapshotPlan(week, plan), 'prescriptionPlan'), false);
+});
+
+test('JN3 preserves every weekday, all catalog prescriptions and order in a detached round trip', () => {
+  const { api, root, catalog } = fixture();
+  const training = root.FitnessTraining;
+  const plan = api.normalizePlan();
+  plan[0] = [catalog[11].id, catalog[4].id];
+  const prescriptions = training.normalizePrescriptionPlan();
+  prescriptions.forEach((day, dayIndex) => catalog.forEach((exercise, index) => {
+    const profile = training.profile(exercise.id);
+    day[exercise.id] = { sets: (dayIndex + index) % 4 + 1, reps: (dayIndex + index) % 10 + 6,
+      load: profile.kind === 'bodyweight' ? 0 : profile.max, rir: (dayIndex + index) % 5 };
+  }));
+  const before = JSON.stringify({ week, plan, prescriptions });
+  const code = api.encodeShare(week, plan, prescriptions);
+  assert.match(code, /^JN3-[A-Za-z0-9_-]+$/);
+  assert.ok(code.length <= api.maxShareLength);
+  const fullestPlan = Array.from({ length: 7 }, () => catalog.slice(0, 5).map(exercise => exercise.id));
+  assert.ok(api.encodeShare(week, fullestPlan, prescriptions).length <= api.maxShareLength);
+  const restored = api.parseShare(code);
+  assert.deepEqual(plain(restored), { week, exercisePlan: plain(plan), prescriptionPlan: plain(prescriptions) });
+  assert.deepEqual(JSON.parse(Buffer.from(code.slice(4), 'base64url').toString('ascii')), { w: 'TRTRTRR', p: plain(plan), q: plain(prescriptions) });
+  assert.equal(api.encodeShare(restored.week, restored.exercisePlan, restored.prescriptionPlan), code);
+  assert.deepEqual(plain(api.parseShare('jn3-' + code.slice(4))), plain(restored));
+  restored.prescriptionPlan[0][catalog[0].id].sets = 4;
+  assert.equal(JSON.stringify({ week, plan, prescriptions }), before);
+});
+
+test('JN3 rejects missing, unknown, extra and sparse prescription data instead of repairing it', () => {
+  const { api, root, catalog } = fixture();
+  const plan = api.normalizePlan();
+  const fresh = () => plain(root.FitnessTraining.normalizePrescriptionPlan());
+  const changes = [
+    q => q.pop(), q => q.push(q[0]), q => { delete q[0]; }, q => { q[0] = null; },
+    q => { delete q[0][catalog[0].id]; }, q => { q[0].unknown = { sets: 3, reps: 8, load: 0, rir: 2 }; },
+    q => { q[0][catalog[0].id].money = 1000; }, q => { delete q[0][catalog[0].id].rir; }
+  ];
+  for (const change of changes) {
+    const q = fresh(); change(q);
+    assert.throws(() => api.snapshotPlan(week, plan, q), /训练配置/);
+    assert.throws(() => api.encodeShare(week, plan, q), /训练配置/);
+    assert.throws(() => api.parseShare(share({ w: 'TRTRTRR', p: plan, q }, 3)), /训练配置/);
+  }
+  for (const payload of [{ w: 'TRTRTRR', p: plan }, { w: 'TRTRTRR', p: plan, q: fresh(), skills: [] }]) {
+    assert.throws(() => api.parseShare(share(payload, 3)), /格式不对/);
+  }
+  assert.throws(() => api.parseShare(share({ w: 'TRTRTRR', p: plan, q: fresh() }, 2)), /格式不对/);
+});
+
+test('JN3 rejects invalid counts, nonnumeric values, off-step loads and weighted bodyweight exercises', () => {
+  const { api, root, catalog } = fixture();
+  const training = root.FitnessTraining;
+  const weighted = catalog.find(exercise => training.profile(exercise.id).kind === 'weighted').id;
+  const bodyweight = catalog.find(exercise => training.profile(exercise.id).kind === 'bodyweight').id;
+  const profile = training.profile(weighted);
+  const invalid = [
+    ['sets', 0], ['sets', 5], ['sets', 2.5], ['reps', 5], ['reps', 16], ['reps', 8.5],
+    ['rir', -1], ['rir', 5], ['rir', 1.5], ['load', profile.min - profile.step],
+    ['load', profile.max + profile.step], ['load', profile.min + profile.step / 2],
+    ['sets', '3'], ['load', null], ['reps', NaN], ['rir', Infinity]
+  ];
+  const plan = api.normalizePlan();
+  for (const [field, value] of invalid) {
+    const q = training.normalizePrescriptionPlan(); q[1][weighted][field] = value;
+    assert.throws(() => api.encodeShare(week, plan, q), /训练配置/);
+    assert.throws(() => api.parseShare(share({ w: 'TRTRTRR', p: plan, q }, 3)), /训练配置/);
+  }
+  const q = training.normalizePrescriptionPlan(); q[0][bodyweight].load = 5;
+  assert.throws(() => api.encodeShare(week, plan, q), /训练配置/);
+});
+
+test('JN3 snapshots deeply freeze prescriptions without mutating editable plans', () => {
+  const { api, root, catalog } = fixture();
+  const prescriptions = root.FitnessTraining.normalizePrescriptionPlan();
+  const snapshot = api.snapshotPlan(week, api.normalizePlan(), prescriptions);
+  assert.ok(Object.isFrozen(snapshot.prescriptionPlan));
+  assert.ok(snapshot.prescriptionPlan.every(day => Object.isFrozen(day) && Object.values(day).every(Object.isFrozen)));
+  assert.equal(new Set(snapshot.prescriptionPlan).size, 7);
+  const before = snapshot.prescriptionPlan[0][catalog[0].id].sets;
+  prescriptions[0][catalog[0].id].sets = before === 4 ? 1 : 4;
+  assert.equal(snapshot.prescriptionPlan[0][catalog[0].id].sets, before);
+  assert.throws(() => { snapshot.prescriptionPlan[0][catalog[0].id].sets = 2; }, /./);
+});
+
+function uiFixture() {
+  const result = fixture();
+  const { api, root, context, catalog } = result;
+  const state = { week: [...week], exercisePlan: api.normalizePlan(), prescriptionPlan: root.FitnessTraining.normalizePrescriptionPlan(),
+    skills: catalog.map(() => 0), done: false, trainingRecords: [], habit: 0, planHits: 0 };
+  const ui = { fields: {}, sheet: null, toasts: [] };
+  Object.assign(context, { state, draftPlan: [], draftExercisePlan: [], draftPrescriptionPlan: [], selectedDay: 0,
+    TRAINING: root.FitnessTraining, PLANS: api, EXERCISES: catalog, MUSCLES: root.FitnessMuscles, DAYS: ['一','二','三','四','五','六','日'],
+    dayIndex: () => 0, $: selector => ui.fields[selector] || null, CSS: { escape: value => value },
+    escapeHTML: value => String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character])),
+    openSheet: (title, content) => { ui.sheet = { title, content }; }, closeOverlay: () => { ui.sheet = null; },
+    render: () => {}, toast: value => ui.toasts.push(value), head: () => '', autoReady: () => false, plannedSkillsReady: () => false });
+  vm.runInContext(planUiCode, context, { filename: 'plan-ui.js' });
+  context.resetPlanDraft();
+  return { ...result, state, ui };
+}
+
+test('prescription drafts participate in dirty detection and reverting today retains future edits', () => {
+  const { context, state, catalog } = uiFixture();
+  const id = catalog[0].id;
+  assert.equal(context.planIsDirty(), false);
+  context.draftPrescriptionPlan[0][id].sets = 4;
+  context.draftPrescriptionPlan[2][id].reps = 12;
+  assert.equal(context.planIsDirty(), true);
+  assert.equal(context.todayDraftDiffers(), true);
+  assert.notEqual(context.draftPrescriptionPlan[0][id].sets, state.prescriptionPlan[0][id].sets);
+  context.keepTodayDraft();
+  assert.equal(context.todayDraftDiffers(), false);
+  assert.equal(context.draftPrescriptionPlan[2][id].reps, 12);
+  assert.equal(context.planIsDirty(), true);
+  context.resetPlanDraft();
+  assert.equal(context.planIsDirty(), false);
+});
+
+test('the editor uses drafts, bodyweight has no kg input and begun days stay locked', () => {
+  const { context, state, ui, catalog } = uiFixture();
+  const id = catalog[0].id;
+  context.openPrescriptionEditor(id);
+  assert.match(ui.sheet.content, /自重/);
+  assert.doesNotMatch(ui.sheet.content, /id="prescription-load"/);
+  assert.match(ui.sheet.content, /<details class="prescription-help">/);
+  assert.doesNotMatch(ui.sheet.content, /data-action="rir-help"/);
+  assert.equal(context.planIsDirty(), false);
+  ui.fields = { '#prescription-sets': { value: '4' }, '#prescription-reps': { value: '12' }, '#prescription-rir': { value: '3' } };
+  context.applyPrescriptionEditor();
+  assert.deepEqual(plain(context.draftPrescriptionPlan[0][id]), { sets: 4, reps: 12, load: 0, rir: 3 });
+  assert.equal(state.prescriptionPlan[0][id].sets, 3);
+  assert.match(context.planView(), /3 个动作 · 10 组/);
+  assert.match(context.planView(), /自重 · 4 组 × 12 次 · RIR 3/);
+  context.openPrescriptionEditor(id);
+  state.trainingRecords = [{ type: 'workout', exerciseId: id }];
+  const before = JSON.stringify(context.draftPrescriptionPlan);
+  ui.fields['#prescription-sets'].value = '1';
+  context.applyPrescriptionEditor();
+  assert.equal(JSON.stringify(context.draftPrescriptionPlan), before);
+  ui.sheet = null;
+  context.openPrescriptionEditor(id);
+  assert.equal(ui.sheet, null);
+  assert.match(context.planView(), /data-edit-prescription="bodyweight_squat" disabled/);
+  context.selectedDay = 2;
+  context.openPrescriptionEditor(id);
+  assert.ok(ui.sheet);
+});
+
+test('weighted prescription editing respects equipment units, rejects invalid load and can be cancelled', () => {
+  const { context, state, ui, root, catalog } = uiFixture();
+  const exercise = catalog.find(value => value.id === 'dumbbell_bench_press');
+  const id = exercise.id, profile = root.FitnessTraining.profile(id);
+  context.draftExercisePlan[0] = [id];
+  const original = JSON.stringify(context.draftPrescriptionPlan);
+  context.openPrescriptionEditor(id);
+  assert.match(ui.sheet.content, /id="prescription-load"/);
+  assert.ok(ui.sheet.content.includes(profile.unitLabel));
+  // Closing without Apply never touches either draft or saved prescriptions.
+  context.closeOverlay();
+  assert.equal(JSON.stringify(context.draftPrescriptionPlan), original);
+  context.openPrescriptionEditor(id);
+  ui.fields = { '#prescription-sets': { value: '2' }, '#prescription-reps': { value: '10' }, '#prescription-rir': { value: '2' },
+    '#prescription-load': { value: String(profile.max + profile.step), reportValidity: () => true } };
+  context.applyPrescriptionEditor();
+  assert.equal(JSON.stringify(context.draftPrescriptionPlan), original);
+  ui.fields['#prescription-load'].value = String(profile.min);
+  context.applyPrescriptionEditor();
+  assert.deepEqual(plain(context.draftPrescriptionPlan[0][id]), { sets: 2, reps: 10, load: profile.min, rir: 2 });
+  assert.equal(state.prescriptionPlan[0][id].sets, 3);
+  assert.equal(ui.sheet, null);
 });

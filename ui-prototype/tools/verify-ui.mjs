@@ -35,13 +35,13 @@ try {
   assert(await evaluate('[...document.images].every(i=>i.complete&&i.naturalWidth>0)'), 'Images load');
   if(!smoke) {
   for(const [name,file] of [['plan','02-plan-mobile'],['food','03-food-mobile'],['growth','04-growth-mobile']]) {await click(`[data-tab="${name}"]`);await shot(file);}
-  await click('[data-tab="home"]');await click('[data-action="start-training"]');await shot('05-training-mobile');
+  await click('[data-tab="home"]');await click('[data-action="start-training"]');await click('#overlay [data-manual-move]');await shot('05-training-mobile');
   async function holdOnce() {const p=await evaluate('(()=>{const r=document.querySelector("#hold-button").getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()');await cdp('Input.dispatchMouseEvent',{type:'mousePressed',...p,button:'left',clickCount:1});await sleep(1210);await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',...p,button:'left',clickCount:1});await sleep(70);}
   await holdOnce();await holdOnce();
   assert((await state()).skills[0]===40,'Manual timing completes and records skill');
   await click('[data-action="continue-training"]');await click('[data-auto-move="1"]');
   assert((await state()).skills[1]===60,'Familiar movement completes automatically');
-  await click('[data-action="continue-training"]');await holdOnce();await holdOnce();await click('[data-action="complete-training"]');
+  await click('[data-action="continue-training"]');await click('#overlay [data-manual-move]');await holdOnce();await holdOnce();await click('[data-action="complete-training"]');
   assert((await state()).done && (await state()).habit===42,'Daily training grants one habit award');
   await click('[data-action="go-food"]');await click('[data-food-tab="shop"]');await click('[data-product="0"]');await shot('06-supplement-label');await click('[data-buy="0"]');
   let s=await state();assert(s.money===680&&s.inventory[0]===20&&s.consumed[0]===0,'Buying deducts money and stores powder without consuming');
@@ -69,7 +69,7 @@ try {
   await click('[data-tab="plan"]');await click('[data-day="0"]');await click('[data-plan-type="train"]');await click('[data-action="save-plan"]');assert((await state()).week[0]==='rest','Completed day cannot be rewritten as an unperformed workout');
   await evaluate(`document.querySelector('[data-day="1"]').focus();document.querySelector('[data-day="1"]').click()`);
   assert(await evaluate('document.activeElement.dataset.day==="1"'),'Plan updates retain keyboard focus');
-  await click('[data-action="settings"]');await click('[data-stage="week2"]');await click('[data-action="start-training"]');
+  await click('[data-action="settings"]');await click('[data-stage="week2"]');await click('[data-action="start-training"]');await click('#overlay [data-manual-move]');
   const hp=await evaluate('(()=>{const r=document.querySelector("#hold-button").getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()');
   await cdp('Input.dispatchMouseEvent',{type:'mousePressed',...hp,button:'left',clickCount:1});
   await evaluate('document.querySelector("#hold-button").dispatchEvent(new PointerEvent("pointerup",{pointerId:999,bubbles:true}))');

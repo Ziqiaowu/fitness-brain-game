@@ -189,9 +189,9 @@
 
   /**
    * Records belong to ONE game day. The caller owns the date/day boundary.
-   * A workout record denotes a completed exercise, never a partial set.
-   * Only explicit workout/pr records are recognized; persisted quantities are
-   * rebuilt from game parameters instead of trusted as completed training.
+   * A numeric workout stores the actual completed sets, including an exercise
+   * stopped early. Legacy workouts retain their original three-set meaning.
+   * Quantities come from validated results, never from a saved `sets` number.
    * First valid completion wins, including its mode. No input is mutated.
    */
   function normalizeRecords(input) {
@@ -206,35 +206,54 @@
 
       const key = record.type + ':' + record.exerciseId;
       if (seen.has(key)) return;
-      seen.add(key);
-
       if (record.type === 'workout') {
-        result.push({
+        const workout = {
           type: 'workout',
           exerciseId: record.exerciseId,
           mode: normalizeMode(record.mode),
           sets: exerciseById.get(record.exerciseId).sets
-        });
+        };
+        if (Object.prototype.hasOwnProperty.call(record, 'training')) {
+          const training = normalizedTraining(record.exerciseId, record.training);
+          if (!training || !training.setResults.length) return;
+          workout.training = training;
+          workout.sets = training.setResults.length;
+        }
+        result.push(workout);
       } else {
         result.push({ type: 'pr', exerciseId: record.exerciseId, attempts: 1 });
       }
+      seen.add(key);
     });
     return result;
   }
 
-  function recordWorkout(records, id, mode) {
+  function normalizedTraining(id, result) {
+    // training.js is loaded after this catalog; resolve it at call time.
+    const api = root.FitnessTraining;
+    return api && typeof api.normalizeResult === 'function' ? api.normalizeResult(id, result) : null;
+  }
+
+  function recordWorkout(records, id, mode, result) {
     const normalized = normalizeRecords(records);
     if (!exerciseById.has(id)) return normalized;
     if (normalized.some(function (record) {
       return record.type === 'workout' && record.exerciseId === id;
     })) return normalized;
 
-    normalized.push({
+    const workout = {
       type: 'workout',
       exerciseId: id,
       mode: normalizeMode(mode),
       sets: exerciseById.get(id).sets
-    });
+    };
+    if (result !== undefined) {
+      const training = normalizedTraining(id, result);
+      if (!training || !training.setResults.length) return normalized;
+      workout.training = training;
+      workout.sets = training.setResults.length;
+    }
+    normalized.push(workout);
     return normalized;
   }
 
@@ -258,10 +277,11 @@
 
   function summarize(records) {
     const normalized = normalizeRecords(records);
-    const workouts = new Set();
+    const workouts = new Map();
     const prs = new Set();
     normalized.forEach(function (record) {
-      (record.type === 'workout' ? workouts : prs).add(record.exerciseId);
+      if (record.type === 'workout') workouts.set(record.exerciseId, record);
+      else prs.add(record.exerciseId);
     });
 
     const primary = new Map();
@@ -272,12 +292,13 @@
     // Stable source order makes restored and newly completed days display alike.
     exercises.forEach(function (exercise) {
       if (workouts.has(exercise.id)) {
-        totalSets += exercise.sets;
+        const sets = workouts.get(exercise.id).sets;
+        totalSets += sets;
         exercise.primaryMuscles.forEach(function (muscleId) {
-          addSets(primary, muscleId, exercise.sets);
+          addSets(primary, muscleId, sets);
         });
         exercise.secondaryMuscles.forEach(function (muscleId) {
-          addSets(secondary, muscleId, exercise.sets);
+          addSets(secondary, muscleId, sets);
         });
       }
 

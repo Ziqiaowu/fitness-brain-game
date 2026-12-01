@@ -87,10 +87,62 @@
     return result;
   }
 
-  function snapshotPlan(week, exercisePlan) {
+  function trainingApi() {
+    const api = root.FitnessTraining;
+    if (!api || typeof api.normalizePrescription !== 'function' || typeof api.normalizePrescriptionPlan !== 'function') {
+      throw new Error('训练配置尚未加载，请刷新后重试。');
+    }
+    return api;
+  }
+
+  // Imports must be complete and exact. Storage recovery belongs to Training's
+  // normalizer; a damaged share must never silently become a different plan.
+  function checkedPrescriptions(input) {
+    if (!Array.isArray(input) || input.length !== DAYS) {
+      throw new Error('训练配置必须包含完整的 7 天。');
+    }
+    const ids = catalogIds();
+    const known = new Set(ids);
+    const api = trainingApi();
+    const fields = ['sets', 'reps', 'load', 'rir'];
+    return Array.from({ length: DAYS }, (_, index) => {
+      const day = input[index];
+      const fail = () => { throw new Error('第 ' + (index + 1) + ' 天的训练配置不完整或数值不合法。'); };
+      if (!day || typeof day !== 'object' || Array.isArray(day) || Object.keys(day).length !== ids.length ||
+          Object.keys(day).some(id => !known.has(id))) fail();
+      const result = {};
+      for (const id of ids) {
+        if (!Object.prototype.hasOwnProperty.call(day, id)) fail();
+        const value = day[id];
+        if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== fields.length ||
+            fields.some(field => !Object.prototype.hasOwnProperty.call(value, field) || !Number.isFinite(value[field])) ||
+            !Number.isInteger(value.sets) || value.sets < 1 || value.sets > 4 ||
+            !Number.isInteger(value.reps) || value.reps < 6 || value.reps > 15 ||
+            !Number.isInteger(value.rir) || value.rir < 0 || value.rir > 4) fail();
+        const normalized = api.normalizePrescription(id, value);
+        if (!normalized || fields.some(field => normalized[field] !== value[field])) fail();
+        // Fixed field order makes round trips stable, regardless of input order.
+        result[id] = { sets: value.sets, reps: value.reps, load: value.load, rir: value.rir };
+      }
+      return result;
+    });
+  }
+
+  function defaultPrescriptions() {
+    return trainingApi().normalizePrescriptionPlan();
+  }
+
+  function snapshotPlan(week, exercisePlan, prescriptionPlan) {
     const savedWeek = Object.freeze(checkedWeek(week));
     const savedPlan = Object.freeze(checkedPlan(exercisePlan).map(day => Object.freeze(day)));
-    return Object.freeze({ week: savedWeek, exercisePlan: savedPlan });
+    const snapshot = { week: savedWeek, exercisePlan: savedPlan };
+    if (prescriptionPlan !== undefined) {
+      snapshot.prescriptionPlan = Object.freeze(checkedPrescriptions(prescriptionPlan).map(day => {
+        Object.values(day).forEach(value => Object.freeze(value));
+        return Object.freeze(day);
+      }));
+    }
+    return Object.freeze(snapshot);
   }
 
   // Self-contained ASCII base64url, without DOM, Buffer, atob/btoa or a bundler.
@@ -132,13 +184,15 @@
     return decoded;
   }
 
-  function encodeShare(week, exercisePlan) {
-    const snapshot = snapshotPlan(week, exercisePlan);
-    const payload = JSON.stringify({
+  function encodeShare(week, exercisePlan, prescriptionPlan) {
+    const snapshot = snapshotPlan(week, exercisePlan, prescriptionPlan);
+    const data = {
       w: snapshot.week.map(day => day === 'train' ? 'T' : 'R').join(''),
       p: snapshot.exercisePlan
-    }).replace(/[\u0080-\uFFFF]/g, character => '\\u' + character.charCodeAt(0).toString(16).padStart(4, '0'));
-    const code = 'JN2-' + encodeAscii(payload);
+    };
+    if (snapshot.prescriptionPlan) data.q = snapshot.prescriptionPlan;
+    const payload = JSON.stringify(data).replace(/[\u0080-\uFFFF]/g, character => '\\u' + character.charCodeAt(0).toString(16).padStart(4, '0'));
+    const code = (snapshot.prescriptionPlan ? 'JN3-' : 'JN2-') + encodeAscii(payload);
     if (code.length > MAX_SHARE_LENGTH) throw new Error('分享码过长，最多支持 10000 个字符。');
     return code;
   }
@@ -149,13 +203,14 @@
     }
     if (code.length > MAX_SHARE_LENGTH) throw new Error('分享码过长，最多支持 10000 个字符。');
     const value = code.trim();
-    // Only the prefix/legacy flags ignore case. A JN2 payload must retain case.
+    // Only the prefix/legacy flags ignore case. Encoded payloads retain case.
     if (/^JN1-/i.test(value)) {
       if (!/^JN1-[TR]{7}$/i.test(value)) throw new Error('旧版分享码格式不对，例如 JN1-TRTRTRR。');
       const week = checkedWeek(value.slice(4).toUpperCase().split('').map(day => day === 'T' ? 'train' : 'rest'));
-      return { week, exercisePlan: normalizePlan() };
+      return { week, exercisePlan: normalizePlan(), prescriptionPlan: defaultPrescriptions() };
     }
-    if (!/^JN2-/i.test(value)) throw new Error('不支持这个分享码版本，请使用 JN1 或 JN2 分享码。');
+    if (!/^JN[23]-/i.test(value)) throw new Error('不支持这个分享码版本，请使用 JN1、JN2 或 JN3 分享码。');
+    const hasPrescriptions = /^JN3-/i.test(value);
     let payload;
     try {
       payload = JSON.parse(decodeAscii(value.slice(4)));
@@ -164,13 +219,16 @@
       throw error;
     }
     if (!payload || typeof payload !== 'object' || Array.isArray(payload) ||
-        Object.keys(payload).length !== 2 || !Object.prototype.hasOwnProperty.call(payload, 'w') ||
+        Object.keys(payload).length !== (hasPrescriptions ? 3 : 2) || !Object.prototype.hasOwnProperty.call(payload, 'w') ||
         !Object.prototype.hasOwnProperty.call(payload, 'p') || typeof payload.w !== 'string' ||
+        (hasPrescriptions && !Object.prototype.hasOwnProperty.call(payload, 'q')) ||
         !/^[TR]{7}$/.test(payload.w)) {
       throw new Error('分享码中的周计划不完整或格式不对。');
     }
     const week = checkedWeek(payload.w.split('').map(day => day === 'T' ? 'train' : 'rest'));
-    return { week, exercisePlan: checkedPlan(payload.p) };
+    const exercisePlan = checkedPlan(payload.p);
+    const prescriptionPlan = hasPrescriptions ? checkedPrescriptions(payload.q) : defaultPrescriptions();
+    return { week, exercisePlan, prescriptionPlan };
   }
 
   function normalizeSkills(input) {
@@ -181,7 +239,7 @@
   }
 
   root.FitnessPlans = Object.freeze({
-    schemaVersion: 2,
+    schemaVersion: 3,
     maxShareLength: MAX_SHARE_LENGTH,
     maxDailyExercises: MAX_DAILY_EXERCISES,
     get defaultIds() { return catalogIds().slice(0, 3); },

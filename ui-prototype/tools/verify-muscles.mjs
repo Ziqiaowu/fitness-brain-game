@@ -114,7 +114,7 @@ async function holdOnce() {
 }
 
 async function reset(overrides = {}) {
-  await evaluate(`closeOverlay(); state=Object.assign(freshState(),${JSON.stringify(overrides)});state.skills=FitnessPlans.normalizeSkills(state.skills);resetPlanDraft();tab='home';save();render();`);
+  await evaluate(`closeOverlay();pendingTraining=null;state=Object.assign(freshState(),${JSON.stringify(overrides)});state.skills=FitnessPlans.normalizeSkills(state.skills);resetPlanDraft();tab='home';save();render();`);
 }
 
 const current = () => evaluate('JSON.parse(JSON.stringify(state))');
@@ -128,7 +128,7 @@ async function viewport(width, height = 844) {
 
 async function navigate(url) {
   await cdp('Page.navigate', { url });
-  await waitFor('!!document.querySelector(".scene") && !!window.FitnessMuscleUI', 'muscle-enabled app');
+  await waitFor('!!document.querySelector(".scene") && !!window.FitnessMuscleUI && !!window.FitnessTraining', 'muscle-and-training-enabled app');
   await evaluate('Promise.all([...document.images].map(image=>image.decode().catch(()=>{})))');
 }
 
@@ -183,9 +183,14 @@ try {
 
   await scenario('actual manual, partial cancellation and user auto completion', async () => {
     await reset();
+    const startFatigue = (await current()).fatigue;
     await tap('[data-action="start-training"]');
+    await check(await evaluate('!!document.querySelector("#session-rir") && !!document.querySelector("#workout-preview")'), 'Training starts with load and RIR preparation');
+    await tap('[data-manual-move="0"]');
     await holdOnce(); await holdOnce();
     await check((await current()).skills[0] === 40 && (await summary()).totalSets === 3, 'Actual touch timing completes only the first three-set exercise');
+    let completed = await current();
+    await check(completed.trainingRecords[0].training.setResults.length === 3 && Math.abs(completed.fatigue-startFatigue-completed.trainingRecords[0].training.fatigueCost)<0.00001, 'Manual completion stores real set results and settles fatigue once');
     await tap('#overlay [data-action="today-muscles"]');
     await check(await evaluate('document.querySelector(".daily-muscles").dataset.totalSets==="3" && document.querySelectorAll(".main-totals li").length===1'), 'Partial daily summary contains only the completed exercise');
     await screenshot('muscles-partial-390');
@@ -194,7 +199,7 @@ try {
     await tap('[data-manual-move="1"]');
     await holdOnce();
     await tap('[data-action="leave-training"]');
-    await check((await summary()).totalSets === 3 && (await current()).finishedMoves.join(',') === '0', 'Cancelling half of the next exercise adds no sets');
+    await check((await summary()).totalSets === 3 && (await current()).finishedMoves.join(',') === '0' && (await current()).fatigue === completed.fatigue, 'Cancelling half of the next exercise adds no sets or fatigue');
     await tap('[data-action="start-training"]');
     await tap('[data-auto-move="1"]');
     let saved = await current();
@@ -202,13 +207,28 @@ try {
     await evaluate('state.skills[2]=40;save();');
     await tap('[data-action="continue-training"]');
     await tap('[data-auto-move="2"]');
+    const beforeCheckoutFatigue = (await current()).fatigue;
     await tap('[data-action="complete-training"]');
     const totals = await summary();
     await check(totals.exerciseCount === 3 && totals.totalSets === 9 && totals.secondary.find(muscle => muscle.id === 'shoulders').sets === 6 && !totals.primary.some(muscle => muscle.id === 'shoulders'), 'Full day has nine sets and six shoulder auxiliary sets, never primary credit');
     saved = await current();
+    await check(saved.fatigue === beforeCheckoutFatigue && Math.abs(saved.fatigue-startFatigue-saved.trainingRecords.reduce((sum,record)=>sum+record.training.fatigueCost,0))<0.00001, 'Daily checkout does not charge fatigue a second time');
     await evaluate('finishMove(0,"auto");completeTraining();completeTraining();');
-    await check((await summary()).totalSets === 9 && (await current()).habit === saved.habit && JSON.stringify((await current()).skills) === JSON.stringify(saved.skills), 'Duplicate finish and complete calls are idempotent for sets, skills and habit');
+    await check((await summary()).totalSets === 9 && (await current()).habit === saved.habit && JSON.stringify((await current()).skills) === JSON.stringify(saved.skills) && (await current()).fatigue === saved.fatigue, 'Duplicate finish and complete calls are idempotent for sets, skills, habit and fatigue');
     await screenshot('muscles-completed-390');
+  });
+
+  await scenario('custom one and four set prescriptions keep actual muscle totals', async () => {
+    await reset({fatigue:0,skills:Array(12).fill(60)});
+    await evaluate('state.exercisePlan=Array.from({length:7},()=>["dumbbell_bench_press","crunches"]);state.prescriptionPlan[0].dumbbell_bench_press.sets=1;state.prescriptionPlan[0].crunches.sets=4;resetPlanDraft();save();render();');
+    await tap('[data-action="start-training"]'); await tap('[data-auto-move="4"]');
+    await tap('[data-action="continue-training"]'); await tap('[data-auto-move="11"]');
+    await tap('[data-action="complete-training"]');
+    const saved = await current(), totals = await summary();
+    await check(saved.trainingRecords.map(record=>record.sets).join(',') === '1,4' && totals.totalSets === 5 && totals.primary.find(muscle=>muscle.id==='chest').sets === 1 && totals.primary.find(muscle=>muscle.id==='abdominals').sets === 4, 'Custom prescriptions count one chest set and four abdominal sets');
+    await check(await evaluate('document.querySelectorAll(".training-set-results li").length===5 && document.querySelector(".daily-muscles").textContent.includes("kg/手") && document.querySelector(".daily-muscles").textContent.includes("自重") && document.querySelector(".daily-muscles").textContent.includes("游戏分")'), 'Daily record exposes every actual set, equipment units and game-only scores');
+    await close(); await click('[data-tab="growth"]');
+    await check(await evaluate('document.querySelector(".weekly-muscles").dataset.totalSets==="5"'), 'Recent seven-day ledger uses actual custom set totals');
   });
 
   await scenario('next day archive and recovery', async () => {
@@ -227,21 +247,29 @@ try {
     await cdp('Page.reload');
     await waitFor('!!window.FitnessMuscleUI && document.querySelector(".scene")', 'reload after recovery');
     saved = await current();
-    await check(saved.day === 9 && saved.trainingHistory[0].records.length === 3 && saved.trainingRecords.length === 0, 'Current day and historical records survive reload separately');
+    await check(saved.version === 4 && saved.day === 9 && saved.trainingHistory[0].records.length === 3 && saved.trainingHistory[0].records.every(record=>record.training?.setResults.length===record.sets) && saved.trainingRecords.length === 0, 'Schema 4 current day and detailed historical records survive reload separately');
   });
 
   await scenario('PR stays separate and daily idempotent', async () => {
     await reset(); await click('[data-tab="growth"]'); await click('[data-action="pr"]');
+    const firstTarget = await evaluate('prTarget()');
     await tap('[data-action="start-pr"]'); await holdOnce();
     await tap('#overlay [data-action="today-muscles"]');
     let totals = await summary();
     await check(totals.totalSets === 0 && totals.prCount === 1 && await evaluate('document.querySelector(".daily-muscles").dataset.prCount==="1" && document.querySelector(".pr-muscle-note").textContent.includes("坐姿器械推胸") && document.querySelectorAll(".daily-muscles .primary-muscle").length===0'), 'PR-only day has one separate completion and no regular muscle-map credit');
     const fatigue = (await current()).fatigue;
+    await check((await current()).prBest === firstTarget && (await current()).prAttemptDay === (await current()).day, 'Successful PR saves its dynamic target and daily attempt');
     await evaluate('finishPR();finishPR();');
     totals = await summary();
-    await check(totals.prCount === 1 && totals.totalSets === 0 && (await current()).fatigue === fatigue, 'Repeated same-day PR does not duplicate counts or rewards');
-    await evaluate('state.day++;state.trainingRecords=[];finishPR();');
-    await check((await summary()).prCount === 1 && (await summary()).totalSets === 0, 'A new day can record the same PR separately');
+    await check(totals.prCount === 1 && totals.totalSets === 0 && (await current()).fatigue === fatigue && await evaluate('document.querySelector("[data-action=start-pr]").disabled'), 'Repeated same-day PR does not duplicate counts or rewards and is disabled');
+    await evaluate('closeOverlay();state.day++;state.trainingRecords=[];state.fatigue=0;save();render();prSheet();');
+    const nextTarget = await evaluate('prTarget()');
+    await tap('[data-action="start-pr"]'); await holdOnce();
+    await check((await summary()).prCount === 1 && (await summary()).totalSets === 0 && (await current()).prBest === nextTarget && nextTarget > firstTarget, 'A recovered new day can record its next dynamic PR separately');
+    await evaluate('closeOverlay();state.day++;state.trainingRecords=[];state.fatigue=90;save();render();prSheet();');
+    await tap('[data-action="start-pr"]'); await holdOnce();
+    const failed = await current();
+    await check((await summary()).prCount === 0 && (await summary()).totalSets === 0 && failed.prBest === nextTarget && failed.prAttemptDay === failed.day, 'Failed dynamic PR consumes the daily attempt without training or a new record');
   });
 
   await scenario('compensation warning is not training volume', async () => {
@@ -253,14 +281,25 @@ try {
 
   await scenario('v1 migration uses finishedMoves, not learned skills', async () => {
     await reset();
-    await evaluate(`(() => {const old={...freshState(),version:1,money:543,skills:[80,100,60],finishedMoves:[1,1,-1,99,0.5,"0",null],pr:true};delete old.trainingRecords;localStorage.setItem(STORAGE,JSON.stringify(old));})()`);
+    await evaluate(`(() => {const old={...freshState(),version:1,money:543,skills:[80,100,60],finishedMoves:[1,1,-1,99,0.5,"0",null],pr:true};delete old.trainingRecords;delete old.prescriptionPlan;delete old.trainingProgress;localStorage.setItem(STORAGE,JSON.stringify(old));})()`);
     await cdp('Page.reload');
     await waitFor('!!window.FitnessMuscleUI && document.querySelector(".scene")', 'migrated app');
     const migrated = await current();
-    await check(migrated.version === 3 && migrated.money === 543 && migrated.skills.slice(0,3).join(',') === '80,100,60' && migrated.skills.slice(3).every(value=>value===0), 'Migration preserves old money and skills and starts new moves at zero');
+    await check(migrated.version === 4 && migrated.money === 543 && migrated.skills.slice(0,3).join(',') === '80,100,60' && migrated.skills.slice(3).every(value=>value===0) && migrated.prescriptionPlan.length === 7 && Object.values(migrated.trainingProgress).every(progress=>progress.factor===1&&progress.sessions===0&&progress.qualityStreak===0), 'Migration preserves money and skills while initializing schema 4 plans and progress');
     await check(migrated.finishedMoves.join(',') === '1' && migrated.trainingRecords.length === 1 && migrated.trainingRecords[0].mode === 'migrated' && (await summary()).totalSets === 3 && (await summary()).prCount === 0, 'Migration deduplicates valid completions without inventing training or historical PR');
     await click('[data-action="today-muscles"]');
-    await check(await evaluate('document.querySelector(".completed-moves").textContent.includes("原存档记录")'), 'Migrated completion identifies its original-save provenance');
+    await check(await evaluate('document.querySelector(".completed-moves").textContent.includes("原存档记录") && document.querySelector(".completed-moves").textContent.includes("未记录次数、负重或余力")'), 'Migrated completion identifies its provenance without fabricated training detail');
+    await close();
+  });
+
+  await scenario('v3 custom plans and old detailed history migrate without invented load', async () => {
+    await reset();
+    await evaluate(`(() => {const old={...freshState(),version:3,exercisePlan:Array.from({length:7},()=>['crunches']),trainingRecords:[{type:'workout',exerciseId:'crunches',mode:'auto',sets:3}],finishedMoves:[11],trainingHistory:[{day:7,planType:'train',plannedExercises:['pushups'],records:[{type:'workout',exerciseId:'pushups',mode:'manual',sets:3}]}]};delete old.prescriptionPlan;delete old.trainingProgress;localStorage.setItem(STORAGE,JSON.stringify(old));})()`);
+    await cdp('Page.reload'); await waitFor('!!document.querySelector(".scene") && state.version===4', 'v3 custom plan migration');
+    const saved = await current();
+    await check(saved.exercisePlan.every(day=>day.join(',')==='crunches') && saved.finishedMoves.join(',')==='11' && !saved.trainingRecords[0].training && saved.trainingHistory[0].plannedExercises.join(',')==='pushups' && !saved.trainingHistory[0].records[0].training, 'V3 preserves custom exercises and historical plan identities without fake kg or RIR');
+    await click('[data-action="today-muscles"]');
+    await check(await evaluate('document.querySelector(".daily-muscles").dataset.totalSets==="3" && document.querySelector(".muscle-score b").textContent.trim()==="1 / 1"'), 'Migrated custom one-action plan retains its own daily denominator');
     await close();
   });
 
@@ -281,7 +320,7 @@ try {
       const checkoutPoint = await buttonPoint('[data-action="advance-day"]');
       await check(checkoutPoint.visible && checkoutPoint.hit, `Checkout sticky action reachable: ${width}px`);
       await close();
-      await reset(); await click('[data-action="start-training"]');
+      await reset(); await click('[data-action="start-training"]'); await tap('[data-manual-move="0"]');
       const holdPoint = await buttonPoint('#hold-button');
       await check(holdPoint.visible && holdPoint.hit && await evaluate('document.querySelector(".training").scrollWidth<=document.querySelector(".training").clientWidth'), `Training control reachable without horizontal overflow: ${width}px`);
       await click('[data-action="leave-training"]');

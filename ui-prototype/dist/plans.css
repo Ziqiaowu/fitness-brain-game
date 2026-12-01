@@ -9,9 +9,19 @@
 .plan-rank{flex:0 0 23px;text-align:center;font:700 18px var(--serif);color:var(--gold);padding-top:12px}
 .planned-exercise .exercise-link{white-space:normal;font-size:16px;line-height:1.5}
 .plan-exercise-meta{font-size:12px;color:var(--muted);margin:5px 0}.planned-exercise .plan-target{margin:4px 0;line-height:1.8}
-.plan-row-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:9px}
+.plan-row-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:9px;flex-wrap:wrap}
 .plan-row-actions button{min-height:44px;min-width:58px;font-size:13px;padding:8px 10px;background:#183334;border:1px solid #46685b;color:var(--muted)}
 .plan-row-actions button:disabled{opacity:.38}.plan-row-actions [data-remove-exercise]{color:var(--red)}
+.plan-row-actions .prescription-edit{margin-right:auto;color:var(--gold);border-color:#897b53}
+.prescription-meta{color:var(--gold);line-height:1.8}
+.prescription-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:15px;margin:18px 0}
+.prescription-fields label{display:block;min-width:0;color:var(--ink);font-size:13px;line-height:1.7}
+.prescription-fields select,.prescription-fields input{display:block;width:100%;box-sizing:border-box;min-height:48px;margin-top:7px;padding:10px 12px;border:1px solid #627f72;border-radius:0;background:#102b2c;color:var(--ink);font:inherit;font-size:16px}
+.prescription-fields select:focus,.prescription-fields input:focus{outline:2px solid var(--gold);outline-offset:2px}
+.prescription-fields small{display:block;color:var(--muted);font-size:12px;margin-top:7px;overflow-wrap:anywhere}
+.prescription-wide{grid-column:1/-1}.prescription-bodyweight{padding:14px;background:#183334;border:1px solid var(--line);font-size:13px}
+.prescription-bodyweight strong{display:block;color:var(--gold);font-size:18px;margin:6px 0}.prescription-bodyweight p{font-size:12px;line-height:1.8;color:var(--muted)}
+.prescription-help{margin:12px 0;color:var(--muted);font-size:13px;line-height:1.8}.prescription-help summary{min-height:44px;padding:10px 0;color:var(--gold);cursor:pointer}.prescription-help p{padding:0 2px 10px}.prescription-help summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .plan-save-hint{font-size:12px;text-align:center;color:var(--muted);margin:0 0 9px;line-height:1.5}
 .exercise-search{width:100%;box-sizing:border-box;min-height:48px;padding:11px 12px;background:#102b2c;border:1px solid #627f72;border-radius:0;color:var(--ink);font:inherit;appearance:none;font-size:16px;line-height:1.5}
 .exercise-search::placeholder{color:#9cb3a8}.exercise-search:focus{outline:2px solid var(--gold);outline-offset:2px}

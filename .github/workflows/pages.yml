@@ -7,6 +7,7 @@ on:
       - 'ui-prototype/dist/**'
       - 'ui-prototype/tools/test-muscle-records.mjs'
       - 'ui-prototype/tools/test-plans.mjs'
+      - 'ui-prototype/tools/test-training.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -32,16 +33,19 @@ jobs:
           node --check ui-prototype/dist/muscles.js
           node --check ui-prototype/dist/plans.js
           node --check ui-prototype/dist/plan-ui.js
+          node --check ui-prototype/dist/training.js
+          node --check ui-prototype/dist/training-ui.js
           node --check ui-prototype/dist/data/exercise-muscles.js
           node --check ui-prototype/dist/data/muscle-map.js
       - name: Check muscle recording rules
-        run: node --test ui-prototype/tools/test-muscle-records.mjs ui-prototype/tools/test-plans.mjs
+        run: node --test ui-prototype/tools/test-muscle-records.mjs ui-prototype/tools/test-plans.mjs ui-prototype/tools/test-training.mjs
       - name: Check publishable files
         run: |
           test -s ui-prototype/dist/index.html
           test -s ui-prototype/dist/app.css
           test -s ui-prototype/dist/muscles.css
           test -s ui-prototype/dist/plans.css
+          test -s ui-prototype/dist/training.css
           test -s ui-prototype/dist/licenses/musclemap-MIT.txt
           test -s ui-prototype/dist/licenses/free-exercise-db-Unlicense.txt
           test -s ui-prototype/dist/assets/gym.png
