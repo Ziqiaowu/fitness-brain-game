@@ -245,6 +245,18 @@
       secondaryMuscles: [],
       sets: 3,
       reps: 8
+    },
+    {
+      id: 'pullups',
+      nameZh: '引体向上',
+      shortName: '引体向上',
+      sourceId: 'Pullups',
+      category: '背',
+      equipmentZh: '单杠（自重）',
+      primaryMuscles: ['lats'],
+      secondaryMuscles: ['biceps', 'middle back'],
+      sets: 3,
+      reps: 8
     }
   ].map(function (exercise) {
     Object.freeze(exercise.primaryMuscles);

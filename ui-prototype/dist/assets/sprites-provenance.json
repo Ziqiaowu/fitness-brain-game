@@ -7,7 +7,7 @@
   "reference": "assets/athlete.png",
   "referenceUse": "Character identity, clothing and pixel-art direction",
   "runtimeManifest": "data/actor-sprites.js",
-  "animationCount": 23,
+  "animationCount": 24,
   "expansion": {
     "date": "2026-12-01",
     "reference": "assets/sprites/dumbbell_bicep_curl.webp",
@@ -15,17 +15,28 @@
     "sourceLayout": "Six independent AI-generated transparent 2 by 2 atlases; chronological frames read left-to-right, then top-to-bottom",
     "preparation": "Shared crop and scale per animation, with small translation-only anchor alignment before strip assembly"
   },
-  "framesPerAnimation": 4,
+  "smoothUpgrade": {
+    "date": "2026-12-01",
+    "exerciseAnimations": 19,
+    "newExercise": "pullups",
+    "reference": "Previously shipped four-pose strips; pullups uses the existing pixel character as identity reference",
+    "sourceLayout": "Eight independently drawn poses per exercise, four columns by two rows",
+    "cycle": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+    "durationMs": 1800,
+    "renderUpdateCapHz": 30,
+    "historicalStrips": "Original four-pose strips are retained; current exercise sprites use the -smooth suffix"
+  },
+  "framesPerAnimation": {"exercise": 8, "ambient": 4},
   "frameSize": [320, 220],
-  "stripSize": [1280, 220],
+  "stripSize": {"exercise": [2560, 220], "ambient": [1280, 220]},
   "format": "Lossless WebP with alpha transparency",
   "preparation": [
     "AI-generated exercise and daily-activity atlases",
     "AI corrections for layout, transparency and style where needed",
     "Crop source frames; use one shared fit scale per animation",
     "Align anchors where needed without redrawing or deforming the character",
-    "Assemble four frames into a horizontal transparent strip"
+    "Assemble eight exercise frames or four ambient frames into a horizontal transparent strip"
   ],
   "runtime": "An image strip is clipped to one frame; JavaScript selects whole frames. No Canvas or SVG character drawing.",
-  "scope": "Four-keyframe game-art prototype. Equipment and small body details can vary between AI frames; not a form-coaching animation."
+  "scope": "Pixel game-art prototype. Eight exercise poses produce a fourteen-step cycle; the 30 Hz update cap is not thirty unique poses per second. Equipment and small body details can vary between AI frames; not a form-coaching animation."
 }

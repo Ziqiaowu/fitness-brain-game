@@ -7,7 +7,10 @@ const code = await readFile(new URL('../dist/actor.js', import.meta.url), 'utf8'
 const ids = ['bodyweight_squat', 'machine_chest_press', 'wide_grip_lat_pulldown', 'pushups', 'dumbbell_bench_press',
   'seated_cable_row', 'dumbbell_shoulder_press', 'dumbbell_bicep_curl', 'triceps_pushdown', 'dumbbell_lunges',
   'lying_leg_curl', 'crunches', 'dumbbell_lateral_raise', 'face_pull', 'barbell_romanian_deadlift',
-  'barbell_hip_thrust', 'leg_extensions', 'standing_calf_raise', 'idle', 'walk', 'rest', 'meal', 'success'];
+  'barbell_hip_thrust', 'leg_extensions', 'standing_calf_raise', 'pullups', 'idle', 'walk', 'rest', 'meal', 'success'];
+const ambientIds = ['idle', 'walk', 'rest', 'meal', 'success'];
+const smoothSequence = [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1];
+// The four-frame fixture retains compatibility coverage for ambient/old strips.
 const data = () => ({ frameWidth: 320, frameHeight: 220, animations: Object.fromEntries(ids.map(id => [id,
   { src: 'assets/sprites/' + id + '.webp', frames: 4, sequence: [0, 1, 2, 3, 2, 1], durationMs: 2400, label: id }])) });
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -37,7 +40,7 @@ function fixture() {
   vm.runInContext(code, vm.createContext({ window }));
   function element(id = 'bodyweight_squat', mode = 'preview', loaded = true) {
     const img = new Events();
-    Object.assign(img, { complete: loaded, naturalWidth: loaded ? 1280 : 0, naturalHeight: loaded ? 220 : 0, style: {}, hidden: false });
+    Object.assign(img, { complete: loaded, naturalWidth: loaded ? window.FitnessSpriteData.animations[id].frames * 320 : 0, naturalHeight: loaded ? 220 : 0, style: {}, hidden: false });
     const fallback = { hidden: true }, classes = new Set(['pixel-actor', 'sprite-actor']), attrs = new Map([['aria-label', '动作示意']]);
     const node = {
       dataset: { spriteId: id, actorMode: mode, exerciseId: id, frame: '0' }, img, fallback,
@@ -120,6 +123,50 @@ test('training awaits progress, resets on cancel and locks frame zero when motio
   api.setEnabled(true); assert.equal(actor.dataset.frame, '3');
 });
 
+test('eight-pose training updates within 34 ms, stays on whole frames and shares one RAF', () => {
+  const { api, window, element, step, callbacks } = fixture();
+  window.FitnessSpriteData.animations.pullups = {
+    src: 'assets/sprites/pullups-smooth.webp', frames: 8,
+    sequence: smoothSequence.slice(), durationMs: 1800, label: '引体向上'
+  };
+  const actor = element('pullups', 'training'); api.sync();
+  assert.equal(actor.img.naturalWidth, 2560);
+  assert.match(api.markup({ exerciseId: 'pullups' }), /width="2560" height="220"/);
+  assert.equal(actor.dataset.frame, '0');
+  api.setProgress(actor, 2 / 14); step(16);
+  assert.equal(actor.dataset.frame, '0', 'a pending frame is not drawn before the throttle interval');
+  step(18);
+  assert.equal(actor.dataset.frame, '2', 'the pending pose is visible in about one 30 Hz interval');
+  assert.equal(actor.img.style.transform, 'translateX(-25%)');
+  assert.equal(callbacks.size, 0, 'a settled manual pose does not keep an idle RAF loop');
+  api.setProgress(actor, 4 / 14); step(16); assert.equal(actor.dataset.frame, '2');
+  step(18); assert.equal(actor.dataset.frame, '4');
+  assert.equal(actor.img.style.transform, 'translateX(-50%)');
+  api.setProgress(actor, .5); step(34); assert.equal(actor.dataset.frame, '7');
+  assert.equal(actor.img.style.transform, 'translateX(-87.5%)');
+  api.setProgress(actor, 1); assert.equal(actor.dataset.frame, '0', 'completion resets synchronously');
+  api.setProgress(actor, .5); step(34); api.setProgress(actor, null);
+  assert.equal(actor.dataset.frame, '0', 'cancellation resets synchronously');
+  for (let index = 0; index < smoothSequence.length; index++) {
+    assert.equal(api.frameForProgress('pullups', (index + .1) / smoothSequence.length), smoothSequence[index]);
+  }
+  assert.equal(api.frameForProgress('pullups', 1), 0);
+  api.setEnabled(false); api.setProgress(actor, .5); step(34);
+  assert.equal(actor.dataset.frame, '0'); assert.equal(callbacks.size, 0);
+});
+
+test('one eight-pose preview cycle visits all eight unique frames and returns in 1.8 seconds', () => {
+  const { api, window, element, step } = fixture();
+  window.FitnessSpriteData.animations.pullups = {
+    src: 'assets/sprites/pullups-smooth.webp', frames: 8,
+    sequence: smoothSequence.slice(), durationMs: 1800, label: '引体向上'
+  };
+  const actor = element('pullups'); api.sync();
+  const seen = new Set([actor.dataset.frame]);
+  for (let n = 0; n < 36; n++) { step(50); seen.add(actor.dataset.frame); }
+  assert.equal(seen.size, 8); assert.equal(actor.dataset.frame, '0');
+});
+
 test('inert, offscreen, CSS-hidden and background sprites pause and resume correctly', () => {
   const { api, element, step, document, callbacks, observers } = fixture(); const actor = element(); api.sync();
   actor.inertParent = true; api.sync(); assert.equal(api.stats().visibleSprites, 0); assert.equal(callbacks.size, 0);
@@ -179,17 +226,25 @@ function webpSize(bytes) {
   throw new Error('WebP has no image dimension chunk');
 }
 
-test('shipped manifest references exactly 23 real WebP strips, each 1280 by 220 pixels', async () => {
+test('shipped catalog has 19 eight-pose movements and five four-pose ambient strips', async () => {
   const manifest = await readFile(new URL('../dist/data/actor-sprites.js', import.meta.url), 'utf8');
   const context = vm.createContext({}); vm.runInContext(manifest, context); vm.runInContext(code, context);
-  assert.deepEqual(Object.keys(context.FitnessSpriteData.animations).sort(), ids.slice().sort());
-  for (const id of ids) {
+  const catalog = await readFile(new URL('../dist/data/exercise-muscles.js', import.meta.url), 'utf8');
+  vm.runInContext(catalog, context);
+  const exerciseIds = Array.from(context.FitnessMuscles.exercises, exercise => exercise.id);
+  assert.equal(exerciseIds.length, 19); assert.ok(exerciseIds.includes('pullups'));
+  assert.deepEqual(Object.keys(context.FitnessSpriteData.animations).sort(), exerciseIds.concat(ambientIds).sort());
+  for (const id of exerciseIds.concat(ambientIds)) {
     const animation = context.FitnessActor.meta(id); assert.ok(animation, id);
-    assert.equal(animation.frames, 4); assert.equal(animation.frameWidth, 320); assert.equal(animation.frameHeight, 220);
+    const ambient = ambientIds.includes(id), frames = ambient ? 4 : 8;
+    assert.equal(animation.frames, frames); assert.equal(animation.frameWidth, 320); assert.equal(animation.frameHeight, 220);
     const bytes = await readFile(new URL('../dist/' + animation.src, import.meta.url));
-    assert.deepEqual(webpSize(bytes), { width: 1280, height: 220 }, id);
-    if (!['idle', 'walk', 'rest', 'meal', 'success'].includes(id)) {
-      assert.equal(context.FitnessActor.frameForProgress(id, .5), 3, id);
+    assert.deepEqual(webpSize(bytes), { width: frames * animation.frameWidth, height: animation.frameHeight }, id);
+    if (!ambient) {
+      assert.equal(animation.src, 'assets/sprites/' + id + '-smooth.webp');
+      assert.deepEqual(Array.from(animation.sequence), smoothSequence);
+      assert.equal(animation.durationMs, 1800);
+      assert.equal(context.FitnessActor.frameForProgress(id, .5), frames - 1, id);
       assert.equal(context.FitnessActor.frameForProgress(id, 1), 0, id);
     }
   }

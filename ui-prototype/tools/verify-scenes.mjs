@@ -33,7 +33,7 @@ try {
   await evaluate('Promise.all([...document.images].map(i=>i.decode().catch(()=>{})))');
 
 
-  const digest=selector=>evaluate(`(()=>{const actor=document.querySelector(${JSON.stringify(selector)});const img=actor.querySelector('.sprite-strip');if(!img.complete||img.naturalWidth!==1280||img.naturalHeight!==220)throw new Error('Sprite not decoded at expected size');const c=document.createElement('canvas');c.width=320;c.height=220;const ctx=c.getContext('2d');ctx.drawImage(img,Number(actor.dataset.frame)*320,0,320,220,0,0,320,220);const d=ctx.getImageData(0,0,320,220).data;let h=2166136261;for(let n=0;n<d.length;n++)h=Math.imul(h^d[n],16777619);return h>>>0})()`);
+  const digest=selector=>evaluate(`(()=>{const actor=document.querySelector(${JSON.stringify(selector)});const img=actor.querySelector('.sprite-strip'),meta=ACTOR.meta(actor.dataset.spriteId);if(!img.complete||img.naturalWidth!==meta.frames*meta.frameWidth||img.naturalHeight!==meta.frameHeight)throw new Error('Sprite not decoded at expected size');const c=document.createElement('canvas');c.width=meta.frameWidth;c.height=meta.frameHeight;const ctx=c.getContext('2d');ctx.drawImage(img,Number(actor.dataset.frame)*c.width,0,c.width,c.height,0,0,c.width,c.height);const d=ctx.getImageData(0,0,c.width,c.height).data;let h=2166136261;for(let n=0;n<d.length;n++)h=Math.imul(h^d[n],16777619);return h>>>0})()`);
   const loaded=()=>evaluate('Promise.all([...document.images].map(image=>image.decode().catch(()=>{})))');
   const fresh=()=>evaluate('closeOverlay();state=freshState();resetPlanDraft();tab="home";setSceneMotion("auto");render();');
   async function holdOnce(){const p=await evaluate('(()=>{const r=document.querySelector("#hold-button").getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()');await cdp('Input.dispatchMouseEvent',{type:'mousePressed',...p,button:'left',clickCount:1});await sleep(1210);await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',...p,button:'left',clickCount:1});await sleep(70);for(let wait=0;wait<20&&await evaluate('!!training?.resolving');wait++)await sleep(25);}
@@ -76,7 +76,7 @@ try {
     const initial=await digest(sprite);
     await evaluate('ACTOR.setProgress(document.querySelector("#overlay .sprite-actor"),0.5)');await sleep(140);
     const contracted=await digest(sprite);
-    assert(await evaluate('Number(document.querySelector("#overlay .sprite-actor").dataset.frame)===3'), 'Halfway training progress reaches contraction frame '+i);
+    assert(await evaluate('(()=>{const actor=document.querySelector("#overlay .sprite-actor");return Number(actor.dataset.frame)===ACTOR.meta(actor.dataset.spriteId).frames-1})()'), 'Halfway training progress reaches contraction frame '+i);
     await evaluate('ACTOR.setProgress(document.querySelector("#overlay .sprite-actor"),1)');
     assert(initial===await digest(sprite),'Full movement returns to starting image '+i);
     await evaluate('ACTOR.setProgress(document.querySelector("#overlay .sprite-actor"),0.5)');await sleep(140);
@@ -115,7 +115,7 @@ try {
     await click('[data-tab="home"]');await click('[data-action="start-training"]');await click('[data-manual-move]');
     assert(await evaluate('document.querySelector(".training").scrollWidth<=innerWidth'),`Training animation fits ${width}px`);
     await loaded();
-    assert(await evaluate('(()=>{const v=document.querySelector("#overlay .sprite-viewport");const r=v.getBoundingClientRect();const img=v.querySelector("img");return Math.abs(r.width/r.height-320/220)<0.02&&Math.abs(img.getBoundingClientRect().width/r.width-4)<0.02&&getComputedStyle(v).overflow==="hidden"})()'),`Exactly one undistorted image frame fits ${width}px`);
+    assert(await evaluate('(()=>{const v=document.querySelector("#overlay .sprite-viewport");const r=v.getBoundingClientRect();const img=v.querySelector("img"),meta=ACTOR.meta(v.closest(".sprite-actor").dataset.spriteId);return Math.abs(r.width/r.height-meta.frameWidth/meta.frameHeight)<0.02&&Math.abs(img.getBoundingClientRect().width/r.width-meta.frames)<0.02&&getComputedStyle(v).overflow==="hidden"})()'),`Exactly one undistorted image frame fits ${width}px`);
     await click('[data-action="leave-training"]');
   }
   assert(errors.length===0,'No scene runtime errors');

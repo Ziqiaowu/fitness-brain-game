@@ -15,14 +15,14 @@ const api = context.window.FitnessTraining;
 const plain = value => JSON.parse(JSON.stringify(value));
 const chest = 'machine_chest_press';
 
-test('all 18 profiles distinguish bodyweight from kg and dumbbell kg per hand', () => {
-  assert.equal(muscles.exercises.length, 18);
+test('all 19 profiles distinguish bodyweight from kg and dumbbell kg per hand', () => {
+  assert.equal(muscles.exercises.length, 19);
   for (const exercise of muscles.exercises) {
     const profile = api.profile(exercise.id);
     assert.ok(profile);
     const prescription = api.defaultPrescription(exercise.id);
     assert.deepEqual(plain(prescription), { sets: 3, reps: 8, load: profile.defaultLoad, rir: 2 });
-    if (exercise.equipmentZh === '徒手') {
+    if (['Bodyweight_Squat', 'Pushups', 'Crunches', 'Pullups'].includes(exercise.sourceId)) {
       assert.equal(profile.kind, 'bodyweight');
       assert.equal(prescription.load, 0);
       assert.equal(api.estimateMax(exercise.id, {}), null);

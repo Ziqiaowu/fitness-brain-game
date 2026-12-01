@@ -3,7 +3,9 @@
   // Select whole frames from real horizontal image strips. No drawing, body
   // coordinates, pose interpolation, or image deformation happens at runtime.
   const MODES = ['preview', 'training', 'idle', 'walk', 'rest', 'meal', 'success'];
-  const FRAME_INTERVAL = 110;
+  // Input-driven pose changes may arrive at display refresh rate. Cap DOM
+  // writes at 30 Hz while retaining each strip's own authored pose timing.
+  const FRAME_INTERVAL = 1000 / 30;
   const tracks = new Map(), doc = root.document;
   let enabled = true, raf = 0, observer = null;
   const own = (value, key) => value && Object.prototype.hasOwnProperty.call(value, key);

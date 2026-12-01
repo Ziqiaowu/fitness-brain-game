@@ -30,9 +30,9 @@ test('published classifications, order, provenance and license are self-containe
   assert.equal(api.source.commit, 'f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5');
   assert.equal(api.source.license, 'Unlicense');
   assert.equal(api.labels.traps, '斜方肌');
-  assert.equal(api.exercises.length, 18);
-  assert.equal(new Set(api.exercises.map(exercise => exercise.id)).size, 18);
-  assert.equal(new Set(api.exercises.map(exercise => exercise.sourceId)).size, 18);
+  assert.equal(api.exercises.length, 19);
+  assert.equal(new Set(api.exercises.map(exercise => exercise.id)).size, 19);
+  assert.equal(new Set(api.exercises.map(exercise => exercise.sourceId)).size, 19);
   assert.deepEqual([...new Set(api.exercises.map(exercise => exercise.category))].sort(), ['胸', '背', '腿臀', '肩', '手臂', '核心'].sort());
   for (const exercise of api.exercises) {
     assert.match(exercise.id, /^[a-z][a-z_]+$/);
@@ -180,8 +180,8 @@ test('expanded exercises record independently and preserve primary versus auxili
     records = api.recordWorkout(records, exercise.id, 'auto');
   }
   const summary = plain(api.summarize(records));
-  assert.equal(summary.exerciseCount, 15);
-  assert.equal(summary.totalSets, 45);
+  assert.equal(summary.exerciseCount, 16);
+  assert.equal(summary.totalSets, 48);
   assert.equal(summary.prCount, 0);
   assert.equal(summary.primary.find(muscle => muscle.id === 'chest').sets, 6);
   assert.equal(summary.primary.find(muscle => muscle.id === 'middle back').sets, 3);
@@ -193,7 +193,7 @@ test('expanded exercises record independently and preserve primary versus auxili
   assert.equal(summary.primary.find(muscle => muscle.id === 'shoulders').sets, 9);
   assert.equal(summary.secondary.find(muscle => muscle.id === 'lower back').sets, 3);
   assert.equal(summary.secondary.find(muscle => muscle.id === 'shoulders').sets, 9);
-  assert.equal(api.summarize(api.recordPR(records, 'crunches')).totalSets, 45);
+  assert.equal(api.summarize(api.recordPR(records, 'crunches')).totalSets, 48);
   assert.equal(api.summarize(api.recordPR(records, 'crunches')).prCount, 1);
   assert.deepEqual(plain(api.summarize(api.recordWorkout([], 'crunches', 'manual')).secondary), []);
 });
@@ -249,7 +249,7 @@ test('v1-v3 saves migrate to v4 without fabricating load, RIR or completed actio
   const snapshot = JSON.stringify(v1);
   const restored = ui.restoreState(v1, defaults());
   assert.equal(restored.version, 4);
-  assert.equal(restored.skills.length, 18);
+  assert.equal(restored.skills.length, 19);
   assert.deepEqual(plain(restored.skills.slice(0,4)), [21,42,63,0]);
   assert.deepEqual(plain(restored.finishedMoves), [1]);
   assert.equal(restored.trainingRecords[0].training, undefined);
@@ -286,7 +286,7 @@ test('v4 migration normalizes prescriptions and finite progress without sharing 
   assert.deepEqual(plain(restored.trainingProgress[chest]), {factor:1.12,qualityStreak:1,sessions:9});
   assert.deepEqual(plain(restored.trainingProgress[squat]), {factor:1,qualityStreak:0,sessions:0});
   assert.deepEqual(plain(restored.trainingProgress[pull]), {factor:1.5,qualityStreak:1,sessions:0});
-  assert.equal(Object.keys(restored.trainingProgress).length, 18);
+  assert.equal(Object.keys(restored.trainingProgress).length, 19);
   assert.equal(restored.trainingProgress.unknown, undefined);
 });
 

@@ -23,13 +23,16 @@
     barbell_romanian_deadlift: { load: 20, step: 2.5, max: 160 },
     barbell_hip_thrust: { load: 20, step: 2.5, max: 160 },
     leg_extensions: { load: 15, step: 2.5, max: 100 },
-    standing_calf_raise: { load: 20, step: 2.5, max: 120 }
+    standing_calf_raise: { load: 20, step: 2.5, max: 120 },
+    // Authored rep capacity: selfweight pullups are harder than the initial
+    // bodyweight movements; actual reps can stop below the planned target.
+    pullups: { bodyweight: [11, 9, 8], unitLabel: '自重' }
   };
   const profiles = Object.create(null);
   Object.keys(definitions).forEach(function (id) {
     const definition = definitions[id];
     profiles[id] = Object.freeze(definition.bodyweight ? {
-      kind: 'bodyweight', unitLabel: '徒手', step: 0, min: 0, max: 0,
+      kind: 'bodyweight', unitLabel: definition.unitLabel || '徒手', step: 0, min: 0, max: 0,
       defaultLoad: 0, baseStrength: null
     } : {
       kind: 'weighted', unitLabel: definition.dumbbell ? 'kg/手' : 'kg',

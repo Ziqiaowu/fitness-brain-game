@@ -64,7 +64,7 @@ async function manual(extra = '') {
   await fresh(extra); await click('[data-action="start-training"]');
   await evaluate(`document.querySelector('[data-event-choice="balanced"]')?.click()`);
   await click('[data-manual-move]');
-  await waitFor(`document.querySelector('#overlay .sprite-strip')?.complete && document.querySelector('#overlay .sprite-strip')?.naturalWidth===1280`, 'training sprite decode');
+  await waitFor(`(()=>{const actor=document.querySelector('#overlay .sprite-actor'),img=actor?.querySelector('.sprite-strip'),meta=actor&&ACTOR.meta(actor.dataset.spriteId);return !!meta&&img?.complete&&img.naturalWidth===meta.frames*meta.frameWidth})()`, 'training sprite decode');
   await pause(210);
 }
 async function point() {
@@ -184,7 +184,7 @@ async function runScenarios() {
     for (const width of [320,390,430]) {
       await viewport(width); await manual();
       await check(evaluate(`document.documentElement.scrollWidth<=innerWidth && document.querySelector('.training').scrollWidth<=document.querySelector('.training').clientWidth`), 'No training horizontal overflow at ' + width + 'px');
-      await check(evaluate(`(()=>{const actor=document.querySelector('#overlay .sprite-viewport'),image=actor.querySelector('img'),r=actor.getBoundingClientRect();return Math.abs(r.width/r.height-320/220)<.02 && Math.abs(image.getBoundingClientRect().width/r.width-4)<.02 && getComputedStyle(actor).overflow==='hidden'})()`), 'Contour retains one undistorted bitmap frame at ' + width + 'px');
+      await check(evaluate(`(()=>{const actor=document.querySelector('#overlay .sprite-viewport'),image=actor.querySelector('img'),r=actor.getBoundingClientRect(),meta=ACTOR.meta(actor.closest('.sprite-actor').dataset.spriteId);return Math.abs(r.width/r.height-meta.frameWidth/meta.frameHeight)<.02 && Math.abs(image.getBoundingClientRect().width/r.width-meta.frames)<.02 && getComputedStyle(actor).overflow==='hidden'})()`), 'Contour retains one undistorted bitmap frame at ' + width + 'px');
       await touchStart(); await pause(1100); await shot('gold-' + width); await touchEnd(); await pause(400);
       await equal('training.rep', 1, 'Touch target and golden judgment work at ' + width + 'px');
     }

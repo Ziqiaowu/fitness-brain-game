@@ -5,14 +5,19 @@
   const MAX_DAILY_EXERCISES = 5;
   const MAX_SHARE_LENGTH = 20000;
   const BASE64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-  // JN3 originally shipped with this exact 12-exercise catalog. Only complete
-  // old shares may gain defaults for newly added exercises; missing data is
-  // otherwise an error. Preserve this list when extending the live catalog.
+  // Complete previously published JN3 catalogs may gain defaults for new
+  // exercises. Missing data is otherwise an error. Keep these explicit release
+  // catalogs when adding exercises; never infer arbitrary prefixes as valid.
   const LEGACY_JN3_IDS = Object.freeze([
     'bodyweight_squat', 'machine_chest_press', 'wide_grip_lat_pulldown',
     'pushups', 'dumbbell_bench_press', 'seated_cable_row',
     'dumbbell_shoulder_press', 'dumbbell_bicep_curl', 'triceps_pushdown',
     'dumbbell_lunges', 'lying_leg_curl', 'crunches'
+  ]);
+  const LEGACY_JN3_CATALOGS = Object.freeze([
+    LEGACY_JN3_IDS,
+    Object.freeze([...LEGACY_JN3_IDS, 'dumbbell_lateral_raise', 'face_pull',
+      'barbell_romanian_deadlift', 'barbell_hip_thrust', 'leg_extensions', 'standing_calf_raise'])
   ]);
 
   // Read the catalog on every call: new exercises may be added without changing
@@ -105,18 +110,19 @@
   }
 
   // Imports must be complete and exact for either the current catalog or the
-  // explicitly supported original JN3 catalog. Mixed/partial catalogs fail.
-  function checkedPrescriptions(input, allowLegacy = false) {
+  // explicitly supported released JN3 catalogs. Mixed/partial catalogs fail.
+  function checkedPrescriptions(input, exercisePlan = null) {
     if (!Array.isArray(input) || input.length !== DAYS) {
       throw new Error('训练配置必须包含完整的 7 天。');
     }
     const ids = catalogIds();
-    const legacy = allowLegacy && ids.length > LEGACY_JN3_IDS.length &&
-      LEGACY_JN3_IDS.every((id, index) => ids[index] === id) && input.every(day =>
+    const legacy = exercisePlan && LEGACY_JN3_CATALOGS.find(catalog =>
+      ids.length > catalog.length && catalog.every((id, index) => ids[index] === id) &&
+      exercisePlan.every(day => day.every(id => catalog.includes(id))) && input.every(day =>
         day && typeof day === 'object' && !Array.isArray(day) &&
-        Object.keys(day).length === LEGACY_JN3_IDS.length &&
-        LEGACY_JN3_IDS.every(id => Object.prototype.hasOwnProperty.call(day, id)));
-    const importedIds = legacy ? LEGACY_JN3_IDS : ids;
+        Object.keys(day).length === catalog.length &&
+        catalog.every(id => Object.prototype.hasOwnProperty.call(day, id))));
+    const importedIds = legacy || ids;
     const known = new Set(importedIds);
     const api = trainingApi();
     const fields = ['sets', 'reps', 'load', 'rir'];
@@ -139,7 +145,7 @@
         // Fixed field order makes round trips stable, regardless of input order.
         result[id] = { sets: value.sets, reps: value.reps, load: value.load, rir: value.rir };
       }
-      if (legacy) ids.slice(LEGACY_JN3_IDS.length).forEach(id => {
+      if (legacy) ids.slice(legacy.length).forEach(id => {
         result[id] = api.normalizePrescription(id);
       });
       return result;
@@ -245,8 +251,7 @@
     }
     const week = checkedWeek(payload.w.split('').map(day => day === 'T' ? 'train' : 'rest'));
     const exercisePlan = checkedPlan(payload.p);
-    const legacyChoicesOnly = exercisePlan.every(day => day.every(id => LEGACY_JN3_IDS.includes(id)));
-    const prescriptionPlan = hasPrescriptions ? checkedPrescriptions(payload.q, legacyChoicesOnly) : defaultPrescriptions();
+    const prescriptionPlan = hasPrescriptions ? checkedPrescriptions(payload.q, exercisePlan) : defaultPrescriptions();
     return { week, exercisePlan, prescriptionPlan };
   }
 
