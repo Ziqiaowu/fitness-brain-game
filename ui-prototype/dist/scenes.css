@@ -1,0 +1,74 @@
+/* Backgrounds, actor canvases and decorative atmosphere remain separate layers. */
+.scene.living-scene,.mini-scene{position:relative;isolation:isolate;overflow:hidden;width:100%;max-width:100%;background:#254644;contain:paint}
+.scene.living-scene{height:300px;min-height:300px}
+.mini-scene{height:var(--mini-scene-height,156px);margin:0 0 16px;border:1px solid #6b827252;--scene-actor-width:160px}
+.scene-mini-success{--mini-scene-height:120px;--scene-actor-width:142px}
+.living-scene[data-scene-kind="garden"],.mini-scene[data-scene-kind="garden"]{background:linear-gradient(160deg,#416c59,#224d47 45%,#756f54)}
+.mini-scene[data-scene-kind="kitchen"]{background:linear-gradient(145deg,#273f36,#6b6042 68%,#9c7549)}
+.living-scene>.scene-backdrop,.mini-scene>.scene-backdrop{position:absolute;inset:0;z-index:0;display:block;width:100%;height:100%;max-width:none;object-fit:cover;object-position:50% 61%;filter:saturate(.9);pointer-events:none;user-select:none}
+.mini-scene>.scene-backdrop{object-position:50% 65%}
+.mini-scene[data-scene-kind="kitchen"]>.scene-backdrop{object-position:50% 62%}
+.scene-tone,.scene-floor{position:absolute;inset:0;pointer-events:none}
+.scene-tone{z-index:1;background:linear-gradient(180deg,#09292c45,transparent 48%,#0b30331a)}
+[data-weather="rain"]>.scene-tone{background:linear-gradient(180deg,#1646566b,#17404f35 60%,#123f4936)}
+[data-weather="breeze"]>.scene-tone{background:linear-gradient(135deg,#afcca719,transparent 50%,#16433b28)}
+[data-scene-time="evening"]>.scene-tone{background:linear-gradient(140deg,#c98c5d2b,#34435040 45%,#172d4480)}
+.scene-floor{inset:auto 0 0;height:29%;z-index:2;background:linear-gradient(0deg,#102d32a3,transparent 87%);box-shadow:inset 0 -1px #c1c7a026}
+.living-scene::after{z-index:5;background:linear-gradient(180deg,#0b242552 0,transparent 32%,transparent 63%,#142e30 100%)}
+.mini-scene::after{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;box-shadow:inset 0 0 35px #0b242c38}
+.scene-actor{position:absolute;z-index:4;left:50%;bottom:48px;width:var(--scene-actor-width,184px);max-width:65%;transform:translateX(-50%);pointer-events:none;line-height:0}
+.scene-actor canvas.pixel-actor{width:100%;height:auto;max-width:100%;image-rendering:pixelated;pointer-events:none}
+.living-scene[data-scene-kind="garden"]>.scene-actor{left:47%;bottom:48px;--scene-actor-width:176px}
+.mini-scene>.scene-actor{bottom:9px}
+.scene-mini-meal>.scene-actor{left:53%;bottom:7px}
+.scene-mini-success>.scene-actor{bottom:5px}
+.scene-actor-walking{animation:scene-walk-path 13s ease-in-out infinite alternate}
+.living-scene .scene-top{z-index:7;top:15px;left:16px;right:16px;gap:10px;align-items:flex-start;pointer-events:none}
+.living-scene .chapter-label{min-width:0;flex:1;font-size:clamp(17px,4.8vw,21px);line-height:1.55;letter-spacing:0;text-shadow:1px 2px 2px #10292e}
+.living-scene .chapter-label small{font-size:10px;line-height:1.8;letter-spacing:2px;color:#f0e6c4}
+.living-scene .scene-label{flex:0 0 auto;max-width:43%;padding:7px 9px;font-size:12px;white-space:normal;line-height:1.4;min-height:44px;pointer-events:auto;background:#142d2ce6;border-color:#efd39c70;backdrop-filter:none}
+.living-scene .scene-context{position:absolute;z-index:6;left:16px;top:86px;max-width:calc(100% - 32px);margin:0;padding:4px 7px;font-size:11px;line-height:1.5;letter-spacing:.4px;color:#f0e6ca;background:#173437b3;border-left:2px solid #d7c1819c;pointer-events:none}
+.living-scene .scene-pin{z-index:7;left:calc(50% + 47px);top:145px;min-width:44px;min-height:44px;animation:scene-marker-bob 4.5s ease-in-out infinite;box-shadow:none}
+.living-scene .scene-weather{z-index:7;left:18px;right:16px;bottom:24px;display:flex;flex-wrap:wrap;gap:7px;line-height:1.5;color:#f2e8cd;font-size:13px;pointer-events:none}
+.scene-weather-icon{width:20px;height:20px;flex:0 0 20px;fill:#edcc84;filter:drop-shadow(1px 2px #133438)}
+[data-weather="rain"] .scene-weather-icon{fill:#bad1ce}
+[data-weather="breeze"] .scene-weather-icon{fill:#c4d6a0}
+.living-scene .scene-weather em{font-size:11px;letter-spacing:.3px;color:#d7ddd0;margin-left:3px}
+.scene-description{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* At most 16 simple decorative elements; all movement is transform/opacity. */
+.scene-ambient,.scene-ambient *{pointer-events:none!important}
+.scene-ambient{position:absolute;inset:0;z-index:3;overflow:hidden;contain:paint}
+.ambient-weather-layer{position:absolute;inset:0;overflow:hidden}
+.scene-ambient i{display:block;position:absolute;animation-delay:var(--particle-delay,0s);animation-duration:var(--particle-duration,12s);animation-iteration-count:infinite;animation-timing-function:linear}
+.ambient-ray{top:-30%;height:115%;width:25%;background:linear-gradient(180deg,#ffe3a246,#f5df9b16 70%,transparent);clip-path:polygon(32% 0,74% 0,100% 100%,0 100%);transform:rotate(30deg);transform-origin:50% 0;opacity:.35;animation-name:scene-ray-breathe;animation-timing-function:ease-in-out!important}
+.ambient-ray-one{left:48%}.ambient-ray-two{left:74%;width:15%;animation-delay:-7s!important;animation-duration:17s!important;opacity:.22}
+.ambient-mote{left:var(--particle-x);top:var(--particle-y);width:2px;height:2px;background:#f6e6ad;opacity:.45;box-shadow:0 0 2px #f6e6ad4d;animation-name:scene-mote-drift}
+.ambient-rain{left:var(--particle-x);top:var(--particle-y);width:1px;height:20px;background:linear-gradient(transparent,#c0dbdd9c);opacity:.55;transform:rotate(12deg);animation-name:scene-rain-fall}
+.ambient-leaf{left:var(--particle-x);top:var(--particle-y);width:6px;height:3px;clip-path:polygon(0 0,66% 0,100% 50%,66% 100%,20% 100%);background:#d6c47d;opacity:.7;transform:rotate(-18deg);animation-name:scene-leaf-drift}
+.ambient-leaf:nth-child(even){background:#8cba83}
+.ambient-lamp{width:45%;height:65%;top:-18%;opacity:.26;background:radial-gradient(ellipse,#ffd8896b,transparent 66%);animation-name:scene-lamp-glow;animation-timing-function:ease-in-out!important;animation-duration:15s!important}
+.ambient-lamp-one{left:15%}.ambient-lamp-two{right:-3%;animation-delay:-8s!important;opacity:.18}
+.scene-ambient[data-ambient-kind="garden"] .ambient-lamp{opacity:.12}
+[data-scene-time="evening"]>.scene-ambient .ambient-lamp{opacity:.34}
+.scene-ambient[data-ambient-kind="gym"].ambient-weather-rain .ambient-weather-layer,.scene-ambient[data-ambient-kind="gym"].ambient-weather-breeze .ambient-weather-layer{clip-path:polygon(0 0,100% 0,100% 29%,0 29%);opacity:.75}
+.scene-ambient[data-ambient-kind="kitchen"].ambient-weather-rain .ambient-weather-layer,.scene-ambient[data-ambient-kind="kitchen"].ambient-weather-breeze .ambient-weather-layer{clip-path:polygon(0 0,26% 0,24% 70%,0 82%);opacity:.75}
+.ambient-steam{left:var(--particle-x);top:var(--particle-y);width:5px;height:24px;background:linear-gradient(transparent,#f5e4bf5e,transparent);clip-path:polygon(25% 0,75% 0,100% 40%,50% 70%,75% 100%,25% 100%,0 65%,50% 35%);opacity:.45;animation-name:scene-steam-rise}
+.ambient-spark{left:var(--particle-x);top:var(--particle-y);width:4px;height:4px;background:#f1cf80;box-shadow:1px 1px #896d39;transform:rotate(45deg);opacity:.55;animation-name:scene-success-spark}
+.mini-scene .ambient-rain{height:13px}.mini-scene .ambient-leaf{width:5px;height:3px}
+
+@keyframes scene-walk-path{from{transform:translateX(calc(-50% - 12px))}to{transform:translateX(calc(-50% + 12px))}}
+@keyframes scene-marker-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes scene-ray-breathe{0%,100%{opacity:.22}50%{opacity:.42}}
+@keyframes scene-mote-drift{0%{transform:translate(0,10px);opacity:.15}45%{opacity:.6}100%{transform:translate(12px,-20px);opacity:.1}}
+@keyframes scene-rain-fall{from{transform:translate(-8px,-30px) rotate(12deg);opacity:.25}35%{opacity:.6}to{transform:translate(12px,95px) rotate(12deg);opacity:.22}}
+@keyframes scene-leaf-drift{0%{transform:translate(-12px,-5px) rotate(-18deg);opacity:.55}50%{transform:translate(8px,12px) rotate(35deg);opacity:.75}100%{transform:translate(30px,29px) rotate(80deg);opacity:.45}}
+@keyframes scene-lamp-glow{0%,100%{opacity:.18}50%{opacity:.31}}
+@keyframes scene-steam-rise{0%{transform:translate(0,9px) scaleX(.8);opacity:.15}50%{opacity:.5}100%{transform:translate(5px,-16px) scaleX(1.1);opacity:.12}}
+@keyframes scene-success-spark{0%,100%{transform:translateY(5px) rotate(45deg);opacity:.2}50%{transform:translateY(-5px) rotate(90deg);opacity:.7}}
+
+/* Keep the weather's shapes and labels visible when motion is disabled. */
+html[data-motion="off"] .scene-ambient i,html[data-motion="off"] .scene-actor-walking,html[data-motion="off"] .living-scene .scene-pin{animation:none!important}
+html[data-page-hidden="true"] .scene-ambient i,html[data-page-hidden="true"] .scene-actor-walking,html[data-page-hidden="true"] .living-scene .scene-pin{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){.scene-ambient i,.scene-actor-walking,.living-scene .scene-pin{animation:none!important}}
+@media(max-width:359px){.living-scene .scene-top{left:14px;right:14px;gap:7px}.living-scene .chapter-label{font-size:17px}.living-scene .scene-label{padding:7px;font-size:11px}.living-scene .scene-context{left:14px;top:84px}.living-scene>.scene-actor{--scene-actor-width:172px}.living-scene[data-scene-kind="garden"]>.scene-actor{--scene-actor-width:168px}}

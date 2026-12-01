@@ -2,7 +2,9 @@
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const STORAGE = 'fitness-brain-ui-v1';
-const ASSETS = window.UI_ASSETS || { gym: 'assets/gym.png', athlete: 'assets/athlete.png' };
+const ASSETS = window.UI_ASSETS || { gym: 'assets/gym-interior-v2.webp', athlete: 'assets/athlete.png', recovery: 'assets/recovery-garden.webp', kitchen: 'assets/meal-kitchen.webp' };
+const ACTOR = window.FitnessActor;
+const SCENES = window.FitnessScenes;
 const MUSCLES = window.FitnessMuscles;
 const MUSCLE_UI = window.FitnessMuscleUI;
 const PLANS = window.FitnessPlans;
@@ -51,15 +53,16 @@ function render(keepScroll = false) {
   $$('.bottom-nav button').forEach(b => { b.classList.toggle('active', b.dataset.tab === tab); if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   $('#view').innerHTML = ({ home: homeView, plan: planView, food: foodView, growth: growthView })[tab]();
   $('#view').scrollTop = keepScroll ? scroll : 0;
+  refreshSceneAnimations();
   if(focusAttr) $('#view').querySelector(`[${focusAttr.name}="${CSS.escape(focusAttr.value)}"]`)?.focus({preventScroll:true});
 }
 function head(eyebrow, title, subtitle, action = '') { return `<div class="page-heading"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1><p>${subtitle}</p></div>${action}</div>`; }
 function homeView() {
   const train = todayTrain(), indices=todayIndices();
-  return `<section class="scene" aria-label="暖光中的像素健身房"><img src="${ASSETS.gym}" alt="阳光照进青绿色的像素健身房，中央是正在练习的角色"><div class="scene-top"><div class="chapter-label"><small>CHAPTER 01</small>把开始，变成日常</div><button class="scene-label" data-action="gym">${state.gym ? '楼下健身房' : '社区健身房'}</button></div><button class="scene-pin" data-action="event" aria-label="查看教练提醒">!</button><div class="weather"><span class="sun" aria-hidden="true"></span>晴 · 23°C <em>适合出门的一天</em></div></section>
+  return `${SCENES.home({day:state.day,done:state.done,train,gym:state.gym,assets:ASSETS})}
   <div class="home-content"><div class="resources"><div class="resource"><div class="resource-head"><span>疲劳</span><b>${state.fatigue}<small> / 100</small></b></div><div class="bar"><i style="--value:${state.fatigue}%"></i></div></div><button class="resource" data-action="habit" style="text-align:left"><div class="resource-head"><span>习惯稳定度</span><b class="gold">${state.habit}<small> / 100</small></b></div><div class="bar gold-bar"><i style="--value:${state.habit}%"></i></div></button></div>
   <div class="section-heading"><div><h2>${state.done ? '今天，已经很不错了' : train ? '今天，练得刚刚好' : '休息，也是计划的一部分'}</h2><p>${state.done ? '完成计划，给身体一点时间。' : train ? '不贪多。把每个动作做熟。' : '恢复日不需要额外加练。'}</p></div><button class="text-button" data-tab="plan">看计划</button></div>
-  <article class="workout-card"><div class="workout-top"><div class="pixel-dumbbell" aria-hidden="true"></div><div><h3>${train ? '我的今日训练' : '主动恢复日'}</h3><p class="workout-meta">${train ? `${indices.length} 个动作 · ${indices.reduce((sum,i)=>sum+prescriptionFor(EXERCISES[i].id).sets,0)} 组 · 负重与余力可调整` : '散步 30 分钟 · 留足睡眠'}</p></div><span class="tag ${state.done ? '' : 'gold-tag'}">${state.done ? '已完成' : train ? '训练日' : '恢复日'}</span></div><div class="movement-chips">${train ? indices.map(i=>`<button class="exercise-chip" data-exercise="${i}" aria-label="查看${EXERCISES[i].nameZh}的目标肌群">${MOVES[i]}<em>${state.finishedMoves.includes(i) ? '✓' : '›'}</em></button>`).join('') : '<span>轻松活动</span><span>照常吃饭</span><span>好好睡觉</span>'}</div><button class="primary start-button" data-action="${state.done ? 'next-day' : train ? 'start-training' : 'rest'}">${playIcon}${state.done ? '结束今天' : train ? state.finishedMoves.length ? '继续今日训练' : '开始今日训练' : '按计划恢复'}</button></article>
+  <article class="workout-card"><div class="workout-top"><div class="pixel-dumbbell" aria-hidden="true"></div><div><h3>${train ? '我的今日训练' : '主动恢复日'}</h3><p class="workout-meta">${train ? `${indices.length} 个动作 · ${indices.reduce((sum,i)=>sum+prescriptionFor(EXERCISES[i].id).sets,0)} 组` : '散步 30 分钟 · 留足睡眠'}</p></div><span class="tag ${state.done ? '' : 'gold-tag'}">${state.done ? '已完成' : train ? '训练日' : '恢复日'}</span></div><div class="movement-chips">${train ? indices.map(i=>`<button class="exercise-chip" data-exercise="${i}" aria-label="查看${EXERCISES[i].nameZh}的目标肌群">${MOVES[i]}<em>${state.finishedMoves.includes(i) ? '✓' : '›'}</em></button>`).join('') : '<span>轻松活动</span><span>照常吃饭</span><span>好好睡觉</span>'}</div><button class="primary start-button" data-action="${state.done ? 'next-day' : train ? 'start-training' : 'rest'}">${playIcon}${state.done ? '结束今天' : train ? state.finishedMoves.length ? '继续今日训练' : '开始今日训练' : '按计划恢复'}</button></article>
   ${muscleEntry()}
   <div class="note-row"><span class="symbol">◇</span><span>${state.done ? '日常已完成。结束今天后自动保存。' : `今日可安排 4 小时 · ${train ? `含通勤约 ${indices.length*20+60} 分钟` : '无需前往健身房'}`}</span></div>
   ${!state.eventSeen ? '<button class="event-banner" data-action="event"><span class="event-symbol">!</span><span><strong>教练提醒：肩膀又偷偷加班了</strong><small>动作熟悉，也别让斜方肌抢戏</small></span></button>' : `<button class="event-banner" data-action="${autoReady() ? 'auto-week' : 'habit'}"><span class="event-symbol">${autoReady() ? '▸' : '◇'}</span><span><strong>${autoReady() ? '习惯稳定，可以托管本周' : '让习惯接管重复的小事'}</strong><small>${autoReady() ? '遇到重要事件会暂停，等你做决定' : '按计划训练与恢复，都算进步'}</small></span></button>`}
@@ -68,6 +71,7 @@ function homeView() {
 function foodView() {
   const meal = MEALS[state.meal], kcal = meal.kcal + state.consumed.reduce((sum,n,i)=>sum+n*PRODUCTS[i].kcal,0), protein = meal.protein + state.consumed.reduce((sum,n,i)=>sum+n*PRODUCTS[i].protein,0);
   return `<div class="page">${head('EAT & RECOVER', '吃明白，练得更踏实', '薄肌养成 · 今日饮食安排')}
+  <div class="food-living-scene">${SCENES.mini('meal',{assets:ASSETS,day:state.day,label:'好好吃饭，也是今天的计划'})}</div>
   <section class="paper-card panel-corners"><div class="card-heading"><h3>今日预计摄入</h3><span class="tag">全天合计</span></div><div class="nutrition"><div><div class="number">${fmt(kcal)}<small>kcal</small></div><p class="caption">能量</p><div class="bar gold-bar"><i style="--value:${Math.min(100,kcal/2400*100)}%"></i></div></div><div><div class="number">${protein}<small>g</small></div><p class="caption">蛋白质</p><div class="bar"><i style="--value:${Math.min(100,protein/140*100)}%"></i></div></div></div><p class="hint" style="margin-top:14px">${kcal>2400?'当前搭配能量较高，可以调整餐食或补剂份量。':'已包含三餐、加餐与今天食用的补剂。'}</p></section>
   <div class="food-tabs" role="tablist" aria-label="饮食分类"><button role="tab" aria-selected="${foodTab==='meals'}" data-food-tab="meals" class="${foodTab==='meals'?'selected':''}">三餐安排</button><button role="tab" aria-selected="${foodTab==='shop'}" data-food-tab="shop" class="${foodTab==='shop'?'selected':''}">补剂商店</button><button role="tab" aria-selected="${foodTab==='bag'}" data-food-tab="bag" class="${foodTab==='bag'?'selected':''}">背包</button></div>
   ${foodTab==='meals' ? MEALS.map((m,i)=>`<button class="meal-card ${state.meal===i?'selected':''}" data-meal="${i}" aria-pressed="${state.meal===i}"><span class="meal-art ${m.art}"><span class="pixel-bowl"></span></span><span class="meal-copy"><h3>${m.name}</h3><p>${m.kcal} kcal · 蛋白质 ${m.protein} g</p><span class="price">¥${m.price} / 天</span></span><span class="select-mark">${state.meal===i?'✓':''}</span></button>`).join('') + `<p class="hint">选择后成为今日安排，在结束今天时扣除餐费。${state.done?'今天已完成，仍可调整餐食。':''}</p>` : foodTab==='shop' ? PRODUCTS.map((p,i)=>`<button class="meal-card" data-product="${i}"><span class="meal-art"><span class="powder-art ${i?'mass':''}">${p.label}</span></span><span class="meal-copy"><h3>${p.name}</h3><p>${p.servings} 份 / 袋 · 点击看营养成分</p><span class="price">¥${p.price}<small class="muted"> / 袋</small></span></span><span class="tag ${i?'gold-tag':''}">${i?'特价':'常规'}</span></button>`).join('') + '<p class="hint">价格差不少，先翻到营养成分表再决定。</p>' : PRODUCTS.map((p,i)=>`<div class="paper-card"><div class="card-heading"><h3>${p.name}</h3><span class="tag">${state.inventory[i]} 份</span></div><p>每份 ${p.kcal} kcal · 蛋白质 ${p.protein} g</p><button class="secondary full" data-use="${i}" ${state.inventory[i]?'':'disabled'} style="margin-top:15px">${state.inventory[i]?'食用 1 份':'背包里还没有'}</button></div>`).join('') + '<p class="hint">购买不会自动食用。用过的补剂会计入今天的营养账本。</p>'}</div>`;
@@ -87,11 +91,13 @@ function openSheet(title, content) {
   $('#overlay').innerHTML = `<section class="sheet" role="dialog" aria-modal="true" aria-label="${escapeHTML(title)}" tabindex="-1"><div class="sheet-handle"></div><div class="sheet-head"><h2>${title}</h2><button class="icon-button" data-action="close" aria-label="关闭">${closeIcon}</button></div><div class="sheet-body">${content}</div></section>`;
   $('#overlay').hidden = false; $('#app').inert = true;
   $('#overlay .sheet').focus();
+  refreshSceneAnimations();
 }
 function closeOverlay() {
   pickerState=null;
   if (training) { cancelAnimationFrame(training.raf); training = null; }
   $('#overlay').hidden = true; $('#overlay').innerHTML = ''; $('#app').inert = false;
+  refreshSceneAnimations();
   if (lastFocus?.isConnected) lastFocus.focus(); else $('.bottom-nav .active').focus();
 }
 function budgetSheet() { openSheet('把预算留给长期', `<p>当前可用 <strong class="gold">¥${fmt(state.money)}</strong>。以下为已选方案的预算预估。</p><div class="list-row"><span>每周固定收入</span><strong class="mint">+ ¥700</strong></div><div class="list-row"><span>${MEALS[state.meal].short} · 每周</span><strong>¥${MEALS[state.meal].price * 7}</strong></div><div class="list-row"><span>${state.gym?'楼下':'社区'}健身房 · 每 28 天</span><strong>¥${state.gym?400:200}</strong></div><p class="hint-block">饮食在结束当天时扣款；补剂在购买时扣款。健身房本周期费用已包含在示例存档中。</p><button class="primary" data-action="close">心里有数了</button>`); }
@@ -110,8 +116,8 @@ function shareSheet() {
   openSheet('把好计划分享出去', `<p>每周 ${state.week.filter(day=>day==='train').length} 个训练日，包含每天的动作、顺序、组数、次数、负重与目标余力。</p><label class="form-label" for="share-code">计划分享码</label><textarea class="code-field" id="share-code" readonly>${escapeHTML(code)}</textarea><button class="primary" data-action="copy-share">复制分享码</button><p class="hint" style="margin-top:14px">朋友导入后先检查负重与余力，再保存。不同角色的能力不同，不宜直接照搬重量。分享码只包含计划，不包含身体数据、熟练度或存档。</p>`);
 }
 function importSheet() { openSheet('导入一份周计划', '<p>粘贴朋友的分享码，检查训练日与动作安排后再保存。也支持之前的 JN1 / JN2 分享码。</p><label class="form-label" for="import-code">计划分享码</label><textarea class="code-field" id="import-code" placeholder="粘贴 JN3-、JN2- 或 JN1- 开头的分享码" spellcheck="false" maxlength="10000"></textarea><button class="primary" data-action="apply-import">查看这份计划</button>'); }
-function settingsSheet() { openSheet('界面预览', `<p>这是一版可点选的 UI 原型，默认打开第 2 周的示例存档。场景使用已生成的 AI 风格图。</p><h3>选择预览进度</h3><button class="option-card" data-stage="start"><span><strong>刚刚开始 · 第 1 周</strong><small>习惯与熟练度从 0 开始</small></span></button><button class="option-card" data-stage="week2"><span><strong>正在磨合 · 第 2 周</strong><small>体验训练、饮食与计划配置</small></span></button><button class="option-card" data-stage="auto"><span><strong>习惯成形 · 第 3 周</strong><small>体验日程托管与事件暂停</small></span></button><p class="hint">切换会重置这份原型的本地示例进度。</p><div class="settings-divider"></div><button class="secondary full" data-action="about">查看本版完成范围</button>`); }
-function aboutSheet() { openSheet('健身先健脑 · 负重与余力试玩', `<p>先把日常安排好，再慢慢变强。</p><p>本版可体验负重、次数、组数与 RIR 配置，短手操或自动做组的统一结算，每组记录与最近七天肌群台账。还包括周计划分享、饮食、补剂和动态 PR 挑战。每个训练日可从 12 个动作中自选 1～5 个，调整顺序并分享。动作完成后显示主练、辅助肌群图，每天可查看实际训练记录。</p><p>场景为 AI 概念图，训练角色为静态美术加交互反馈。身体成长计算、完整四周模拟、真实 3D 场景与严重结局剧情将在后续接入。</p><p class="hint">示例营养和游戏参数仅用于界面验证，不是现实训练处方。交互进度保存在当前浏览器。</p><div class="muscle-credits"><h3>开放数据与素材</h3><p>动作分类：<a href="https://github.com/yuhonas/free-exercise-db/tree/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5" target="_blank" rel="noopener noreferrer">free-exercise-db</a> · Unlicense。中文标签与组数规则为本游戏整理。</p><p>人体图：<a href="https://github.com/Jsplice/MuscleMap/tree/170cfacda79376dd59ac0cf2f7dfab8ff9f4443a" target="_blank" rel="noopener noreferrer">MuscleMap</a> · MIT · © 2026 Jsplice / MuscleMap contributors。固定版本的完整许可证随游戏发布。</p></div><button class="primary" data-action="close">回到健身房</button>`); }
+function settingsSheet() { openSheet('界面预览', `<p>这是一版可点选的 UI 原型，默认打开第 2 周的示例存档。场景采用 AI 背景与像素角色动画。</p>${motionSettings()}<h3>选择预览进度</h3><button class="option-card" data-stage="start"><span><strong>刚刚开始 · 第 1 周</strong><small>习惯与熟练度从 0 开始</small></span></button><button class="option-card" data-stage="week2"><span><strong>正在磨合 · 第 2 周</strong><small>体验训练、饮食与计划配置</small></span></button><button class="option-card" data-stage="auto"><span><strong>习惯成形 · 第 3 周</strong><small>体验日程托管与事件暂停</small></span></button><p class="hint">切换会重置这份原型的本地示例进度。</p><div class="settings-divider"></div><button class="secondary full" data-action="about">查看本版完成范围</button>`); }
+function aboutSheet() { openSheet('健身先健脑 · 负重与余力试玩', `<p>先把日常安排好，再慢慢变强。</p><p>本版可体验负重、次数、组数与 RIR 配置，短手操或自动做组的统一结算，每组记录与最近七天肌群台账。还包括周计划分享、饮食、补剂和动态 PR 挑战。每个训练日可从 12 个动作中自选 1～5 个，调整顺序并分享。动作完成后显示主练、辅助肌群图，每天可查看实际训练记录。</p><p>本版有健身房、恢复庭院和备餐厨房，支持光影、微雨、落叶和 12 种训练动作动画；按住按钮时角色随节奏运动。场景采用 AI 背景与代码像素角色，尚非真实 3D。身体成长计算、完整四周模拟与严重结局剧情将在后续接入。</p><p class="hint">示例营养和游戏参数仅用于界面验证，不是现实训练处方。交互进度保存在当前浏览器。</p><div class="muscle-credits"><h3>开放数据与素材</h3><p>动作分类：<a href="https://github.com/yuhonas/free-exercise-db/tree/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5" target="_blank" rel="noopener noreferrer">free-exercise-db</a> · Unlicense。中文标签与组数规则为本游戏整理。</p><p>人体图：<a href="https://github.com/Jsplice/MuscleMap/tree/170cfacda79376dd59ac0cf2f7dfab8ff9f4443a" target="_blank" rel="noopener noreferrer">MuscleMap</a> · MIT · © 2026 Jsplice / MuscleMap contributors。固定版本的完整许可证随游戏发布。</p></div><button class="primary" data-action="close">回到健身房</button>`); }
 function prTarget() {
   const id=EXERCISES[1].id, profile=TRAINING.profile(id);
   const initial=Math.max(profile.step,Math.floor(TRAINING.estimateMax(id,{fatigue:0,body:state.body,strength:1})/profile.step)*profile.step-profile.step*2);
@@ -129,13 +135,13 @@ function muscleEntry() {
 }
 function exerciseSheet(i) {
   if (!EXERCISES[i]) return;
-  openSheet('这个动作，练哪里？', `${MUSCLE_UI.exercisePanel(EXERCISES[i],{prescription:prescriptionFor(EXERCISES[i].id,tab==='plan'?selectedDay:dayIndex())})}<p class="muscle-note">动作分类来源：free-exercise-db。组数与次数为本游戏的计划配置。</p><div class="sheet-actions"><button class="primary" data-action="close">明白了，回到安排</button></div>`);
+  openSheet('这个动作，练哪里？', `${movementScene(EXERCISES[i])}${MUSCLE_UI.exercisePanel(EXERCISES[i],{prescription:prescriptionFor(EXERCISES[i].id,tab==='plan'?selectedDay:dayIndex())})}<p class="muscle-note">动作分类来源：free-exercise-db。组数与次数为本游戏的计划配置。</p><div class="sheet-actions"><button class="primary" data-action="close">明白了，回到安排</button></div>`);
 }
 function dailyMuscleSheet(mode='today', snapshot=daySnapshot()) {
   const historical = mode === 'history';
   const title = historical ? `第 ${snapshot.day} 天 · 肌群记录` : mode==='checkout' ? '结束今天 · 肌群回顾' : snapshot.planCompleted ? '今天的安排，执行了' : '今日肌群 · 练到哪里了';
   const intro = snapshot.planCompleted ? snapshot.planType==='train' ? '动作安排已经执行，实际完成量以记录为准。给身体留出吃饭和恢复的时间。' : '按计划恢复，也是长期养成的一部分。' : '按已完成动作统计；暂停的动作不会提前计入。';
-  openSheet(title, `<p class="hint">${intro}</p>${MUSCLE_UI.dailyPanel(snapshot)}<div class="sheet-actions">${mode==='checkout'?`<button class="primary" data-action="advance-day">结算 ¥${MEALS[state.meal].price} 餐费，进入明天</button><button class="text-button full" data-action="close">继续安排今天</button>`:historical?'<button class="primary" data-action="close">回到今天</button>':`${snapshot.planCompleted?'<button class="primary" data-action="go-food">安排今天的饮食</button>':''}<button class="${snapshot.planCompleted?'text-button full':'primary'}" data-action="close">回到健身房</button>`}</div>`);
+  openSheet(title, `<p class="hint">${intro}</p>${snapshot.planCompleted?`<div class="completion-scene">${SCENES.mini(snapshot.planType==='rest'?'recovery':'success',{assets:ASSETS,day:snapshot.day,label:snapshot.planType==='rest'?'让身体慢慢恢复':'今天的坚持，记下来了'})}</div>`:''}${MUSCLE_UI.dailyPanel(snapshot)}<div class="sheet-actions">${mode==='checkout'?`<button class="primary" data-action="advance-day">结算 ¥${MEALS[state.meal].price} 餐费，进入明天</button><button class="text-button full" data-action="close">继续安排今天</button>`:historical?'<button class="primary" data-action="close">回到今天</button>':`${snapshot.planCompleted?'<button class="primary" data-action="go-food">安排今天的饮食</button>':''}<button class="${snapshot.planCompleted?'text-button full':'primary'}" data-action="close">回到健身房</button>`}</div>`);
 }
 function endDay() { if(state.done)dailyMuscleSheet('checkout'); }
 function advanceDay() {
@@ -171,8 +177,9 @@ function showTraining(i,pr=false) {
   clearTimeout(toastTimer); $('#toast').classList.remove('visible');
   if ($('#overlay').hidden) lastFocus = document.activeElement;
   training={i,pr,rep:0,pressed:false,value:0,raf:0,start:0};
-  $('#overlay').innerHTML=`<section class="training" role="dialog" aria-modal="true" aria-label="${pr?'PR 挑战':MOVES[i]+'动作练习'}" tabindex="-1"><div class="training-top"><div><small>${pr?'PERSONAL RECORD':`今日训练 · ${todayIndices().indexOf(i)+1} / ${todayIndices().length}`}</small><h3>${pr?`器械推胸 · ${prTarget()} kg`:EXERCISES[i].nameZh}</h3></div><button class="text-button" data-action="leave-training">${pr?'放弃挑战':'暂停返回'}</button></div><div class="training-stage"><img class="training-bg" src="${ASSETS.gym}" alt=""><img class="training-athlete" src="${ASSETS.athlete}" alt="准备训练的像素角色"><div class="stage-bubble" id="training-tip">${pr?'稳住节奏，别急着加速':'先找到舒服、稳定的节奏'}</div><div class="rep-count"><span id="rep-number">0</span><small> / ${pr?'1 次尝试':'2 段节奏'}</small></div></div><div class="training-controls">${!pr&&pendingTraining?`<p class="session-training-plan">${loadLabel(EXERCISES[i].id,pendingTraining.prescription.load)} · ${pendingTraining.prescription.sets} 组 × ${pendingTraining.prescription.reps} 次 · RIR ${pendingTraining.prescription.rir}${pendingTraining.extraReps?' · 追加尝试':''}</p>`:''}<div class="training-targets"><b>主练 ${EXERCISES[i].primaryMuscles.map(id=>MUSCLES.labels[id]).join("、")}</b><br>辅助 ${EXERCISES[i].secondaryMuscles.length?EXERCISES[i].secondaryMuscles.map(id=>MUSCLES.labels[id]).join("、"):"未单列"}</div><div class="training-title"><h2>${pr?'试着突破自己':'把动作节奏做稳'}</h2><span class="tag">${pr?'PR':'短手操'}</span></div><p class="training-caption" id="timing-help">按住下方按钮，白线进入金色区时松手。</p><div class="timing-meter" role="meter" aria-label="动作节奏" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="timing-zone"></span><span class="timing-tick"></span></div><div class="meter-labels"><span>准备</span><span class="gold">金色区松手</span><span>过快</span></div><button class="hold-button" id="hold-button" aria-describedby="timing-help">按住 · 稳住</button><p class="training-footer">${pr?'你可以随时放弃这次挑战。':'两段节奏代表动作练习；完成后按负重、次数与余力结算全部组。'}</p></div></section>`;
+  $('#overlay').innerHTML=`<section class="training" role="dialog" aria-modal="true" aria-label="${pr?'PR 挑战':MOVES[i]+'动作练习'}" tabindex="-1"><div class="training-top"><div><small>${pr?'PERSONAL RECORD':`今日训练 · ${todayIndices().indexOf(i)+1} / ${todayIndices().length}`}</small><h3>${pr?`器械推胸 · ${prTarget()} kg`:EXERCISES[i].nameZh}</h3></div><button class="text-button" data-action="leave-training">${pr?'放弃挑战':'暂停返回'}</button></div><div class="training-stage animated-training-stage"><img class="training-bg" src="${ASSETS.gym}" alt="">${SCENES.ambient({kind:'gym',weather:SCENES.weatherForDay(state.day)})}${ACTOR.markup({exerciseId:EXERCISES[i].id,mode:'training',label:EXERCISES[i].nameZh+' · 随操作变化的像素动画'})}<div class="stage-bubble" id="training-tip">${pr?'稳住节奏，别急着加速':'先找到舒服、稳定的节奏'}</div><div class="rep-count"><span id="rep-number">0</span><small> / ${pr?'1 次尝试':'2 段节奏'}</small></div></div><div class="training-controls">${!pr&&pendingTraining?`<p class="session-training-plan">${loadLabel(EXERCISES[i].id,pendingTraining.prescription.load)} · ${pendingTraining.prescription.sets} 组 × ${pendingTraining.prescription.reps} 次 · RIR ${pendingTraining.prescription.rir}${pendingTraining.extraReps?' · 追加尝试':''}</p>`:''}<div class="training-targets"><b>主练 ${EXERCISES[i].primaryMuscles.map(id=>MUSCLES.labels[id]).join("、")}</b><br>辅助 ${EXERCISES[i].secondaryMuscles.length?EXERCISES[i].secondaryMuscles.map(id=>MUSCLES.labels[id]).join("、"):"未单列"}</div><div class="training-title"><h2>${pr?'试着突破自己':'把动作节奏做稳'}</h2><span class="tag">${pr?'PR':'短手操'}</span></div><p class="training-caption" id="timing-help">按住下方按钮，白线进入金色区时松手。</p><div class="timing-meter" role="meter" aria-label="动作节奏" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="timing-zone"></span><span class="timing-tick"></span></div><div class="meter-labels"><span>准备</span><span class="gold">金色区松手</span><span>过快</span></div><button class="hold-button" id="hold-button" aria-describedby="timing-help">按住 · 稳住</button><p class="training-footer">${pr?'你可以随时放弃这次挑战。':'两段节奏代表动作练习；完成后按负重、次数与余力结算全部组。'}</p></div></section>`;
   $('#overlay').hidden=false; $('#app').inert = true; $('#overlay .training').focus();
+  refreshSceneAnimations();
   const hold=$('#hold-button');
   hold.addEventListener('pointerdown', e=>{ if(e.button!==0 || !e.isPrimary)return; e.preventDefault(); hold.setPointerCapture(e.pointerId); beginHold(e.pointerId); });
   hold.addEventListener('pointerup', e=>{ if(training?.pointerId!==e.pointerId)return; e.preventDefault(); releaseHold(false); });
@@ -185,14 +192,14 @@ function beginHold(pointerId=null) {
   if(!training || training.pressed)return;
   training.pressed=true; training.pointerId=pointerId; training.start=performance.now(); training.value=0;
   $('#hold-button').classList.add('pressed'); $('#hold-button').textContent='稳住…进入金色区松手';
-  const tick=now=>{if(!training?.pressed)return; training.value=Math.min(100,(now-training.start)/18); $('.timing-tick').style.left=training.value+'%'; $('.timing-meter').setAttribute('aria-valuenow',Math.round(training.value)); $('.training-athlete').style.transform=`translateY(${Math.sin(training.value/100*Math.PI)*12}px)`; if(training.value===100) {releaseHold(false);return;} training.raf=requestAnimationFrame(tick);};
+  const tick=now=>{if(!training?.pressed)return; training.value=Math.min(100,(now-training.start)/18); $('.timing-tick').style.left=training.value+'%'; $('.timing-meter').setAttribute('aria-valuenow',Math.round(training.value)); ACTOR.setProgress($('#overlay canvas.pixel-actor'),Math.min(1,training.value/68)); if(training.value===100) {releaseHold(false);return;} training.raf=requestAnimationFrame(tick);};
   training.raf=requestAnimationFrame(tick);
 }
 function releaseHold(cancelled) {
   if(!training?.pressed)return;
-  training.pressed=false; cancelAnimationFrame(training.raf); $('#hold-button').classList.remove('pressed'); $('#hold-button').textContent='按住 · 稳住'; $('.training-athlete').style.transform='';
+  training.pressed=false; cancelAnimationFrame(training.raf); $('#hold-button').classList.remove('pressed'); $('#hold-button').textContent='按住 · 稳住'; ACTOR.setProgress($('#overlay canvas.pixel-actor'),null);
   if(cancelled){$('#training-tip').textContent='已暂停，这次操作不计入结果';return;}
-  if(training.value>=57 && training.value<=79) {training.rep++;$('#rep-number').textContent=training.rep;$('#training-tip').textContent='节奏正好，稳稳完成'; if(training.rep>=(training.pr?1:2)) {const t=training;training=null; if(t.pr){finishPR();}else finishMove(t.i);}}
+  if(training.value>=57 && training.value<=79) {ACTOR.pulse($('#overlay canvas.pixel-actor'),'success');training.rep++;$('#rep-number').textContent=training.rep;$('#training-tip').textContent='节奏正好，稳稳完成'; if(training.rep>=(training.pr?1:2)) {const t=training;training=null; if(t.pr){finishPR();}else finishMove(t.i);}}
   else $('#training-tip').textContent=training.value<57?'稍早了一点，再稳一会儿':'节奏有点急，放慢一点再试';
 }
 function finishPR() {
@@ -201,7 +208,7 @@ function finishPR() {
   state.prAttemptDay=state.day;state.fatigue=Math.min(100,state.fatigue+(success?12:8));
   if(success){state.pr=true;state.prBest=target;if(!state.endings.includes('pr'))state.endings.push('pr');state.trainingRecords=MUSCLES.recordPR(state.trainingRecords,id);}
   save();render(true);
-  openSheet(success?'新的个人纪录':'今天，先留在这里', `<div class="muscle-result-heading"><h3>${success?`${target} kg，稳稳拿下`:'节奏完成，负重尚未突破'}</h3><p>${success?'纪录已保存 · 已收录「突破自己」':'当前能力与恢复状态还不足，之后再来。未完成的挑战不计肌群训练组。'}</p></div>${success?MUSCLE_UI.exercisePanel(EXERCISES[1],{completed:true,pr:true}):''}<p class="model-caption">PR 表现与常规训练分开，单次挑战不额外奖励肌肉增长。</p><div class="sheet-actions"><button class="primary" data-action="today-muscles">查看今日肌群</button><button class="text-button full" data-action="close">回到健身房</button></div>`);
+  openSheet(success?'新的个人纪录':'今天，先留在这里', `${SCENES.mini(success?'success':'recovery',{assets:ASSETS,day:state.day,label:success?'新的纪录，值得庆祝':'留一点力气，下一次再来'})}<div class="muscle-result-heading"><h3>${success?`${target} kg，稳稳拿下`:'节奏完成，负重尚未突破'}</h3><p>${success?'纪录已保存 · 已收录「突破自己」':'当前能力与恢复状态还不足，之后再来。未完成的挑战不计肌群训练组。'}</p></div>${success?MUSCLE_UI.exercisePanel(EXERCISES[1],{completed:true,pr:true}):''}<p class="model-caption">PR 表现与常规训练分开，单次挑战不额外奖励肌肉增长。</p><div class="sheet-actions"><button class="primary" data-action="today-muscles">查看今日肌群</button><button class="text-button full" data-action="close">回到健身房</button></div>`);
 }
 function finishMove(i,mode='manual') {
   if(!canCompleteMove(i))return;
@@ -217,7 +224,7 @@ function finishMove(i,mode='manual') {
   const gained=recordTrainingProgress(exercise.id,result);
   keepTodayDraft();save();render(true);
   const all=todayIndices().every(index=>state.finishedMoves.includes(index)), [title,explanation]=trainingFeedback(result);
-  openSheet('这一组组，练明白了', `<div class="muscle-result-heading"><h3>${exercise.nameZh}</h3><p>熟练度 ${state.skills[i]} / 100 · ${mode==='auto'?'自动做组':'手动练习'} · 实际 ${result.setResults.length} / 计划 ${result.prescription.sets} 组</p></div>${resultTable(exercise.id,result)}<div class="training-feedback"><strong>${title}</strong><p>${explanation}</p>${gained?'<p class="mint">连续两次适配训练，角色动作力量小幅提升（游戏进步）。</p>':''}</div>${MUSCLE_UI.exercisePanel(exercise,{completed:true,prescription:{...result.prescription,sets:result.setResults.length}})}<p class="model-caption">刺激分与疲劳用于游戏取舍，不等于肌肉增长量；每组次数以上方实际记录为准。</p><div class="sheet-actions"><button class="primary" data-action="${all?'complete-training':'continue-training'}">${all?'结束今日训练':'继续下一个动作'}</button><button class="text-button full" data-action="today-muscles">看看今天练到了哪里</button></div>`);
+  openSheet('这一组组，练明白了', `<div class="completion-scene">${SCENES.mini('success',{assets:ASSETS,day:state.day,label:mode==='auto'?'熟悉的动作，交给习惯':'又练熟了一点点'})}</div><div class="muscle-result-heading"><h3>${exercise.nameZh}</h3><p>熟练度 ${state.skills[i]} / 100 · ${mode==='auto'?'自动做组':'手动练习'} · 实际 ${result.setResults.length} / 计划 ${result.prescription.sets} 组</p></div>${resultTable(exercise.id,result)}<div class="training-feedback"><strong>${title}</strong><p>${explanation}</p>${gained?'<p class="mint">连续两次适配训练，角色动作力量小幅提升（游戏进步）。</p>':''}</div>${MUSCLE_UI.exercisePanel(exercise,{completed:true,prescription:{...result.prescription,sets:result.setResults.length}})}<p class="model-caption">刺激分与疲劳用于游戏取舍，不等于肌肉增长量；每组次数以上方实际记录为准。</p><div class="sheet-actions"><button class="primary" data-action="${all?'complete-training':'continue-training'}">${all?'结束今日训练':'继续下一个动作'}</button><button class="text-button full" data-action="today-muscles">看看今天练到了哪里</button></div>`);
 }
 function completeTraining() {
   if(!todayTrain()||!todayIndices().every(index=>state.finishedMoves.includes(index))){dailyMuscleSheet();return;}
@@ -230,6 +237,7 @@ async function action(name) {
     case 'close': closeOverlay(); break;
     case 'about': aboutSheet(); break;
     case 'settings': settingsSheet(); break;
+    case 'scene-gallery': openSceneGallery(todayTrain()?'gym':'recovery'); break;
     case 'budget': budgetSheet(); break;
     case 'habit': habitSheet(); break;
     case 'gym': gymSheet(); break;
@@ -280,6 +288,8 @@ async function action(name) {
 }
 document.addEventListener('click', e=>{
   const el=e.target.closest('button'); if(!el||el.disabled)return;
+  if(el.dataset.motionSetting){setSceneMotion(el.dataset.motionSetting);return;}
+  if(el.dataset.sceneChoice){openSceneGallery(el.dataset.sceneChoice);return;}
   if(el.dataset.tab){tab=el.dataset.tab;render();return;}
   if(el.dataset.action){action(el.dataset.action);return;}
   if(el.dataset.day!==undefined){selectedDay=Number(el.dataset.day);render(true);return;}

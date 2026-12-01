@@ -1,0 +1,25 @@
+{
+  "assets": [
+    {
+      "file": "gym-interior-v2.webp",
+      "origin": "AI edited",
+      "tool": "built-in image_gen.imagegen",
+      "date": "2026-12-01",
+      "source": "Edited the existing gym.png to remove its central character and shadow while preserving the environment."
+    },
+    {
+      "file": "recovery-garden.webp",
+      "origin": "AI generated",
+      "tool": "built-in image_gen.imagegen",
+      "date": "2026-12-01",
+      "source": "Original recovery-garden scene generated with the existing gym image as visual context."
+    },
+    {
+      "file": "meal-kitchen.webp",
+      "origin": "AI generated",
+      "tool": "built-in image_gen.imagegen",
+      "date": "2026-12-01",
+      "source": "Original meal-preparation kitchen generated with the existing gym image as visual context."
+    }
+  ]
+}
