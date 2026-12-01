@@ -409,6 +409,10 @@ try {
     if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails.exception?.description || message.params.exceptionDetails.text);
   });
   await cdp('Page.enable'); await cdp('Runtime.enable');
+  if (offline) {
+    await cdp('Network.enable');
+    await cdp('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
+  }
   await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await viewport(390); await cdp('Page.navigate', { url: targetUrl });
   await waitFor('!!document.querySelector(".scene") && !!window.FitnessEvents && typeof state!=="undefined"', 'event-enabled app');
@@ -417,7 +421,7 @@ try {
 } catch (error) {
   failures.push({ scenario: 'harness', error: error.stack || String(error) });
 } finally {
-  const report = { targetUrl, offline, passed: checks.length, checks, failures, errors,
+  const report = { targetUrl, offline, networkDisabled: offline, passed: checks.length, checks, failures, errors,
     browser: 'Desktop Chrome mobile viewport and touch emulation; not physical-device validation',
     probabilityScope: 'Known seeds exercise both outcomes. Only a selected event is rolled once; ordinary workouts are not forced to injure.' };
   await writeFile(path.join(preview, 'verification.json'), JSON.stringify(report, null, 2));
