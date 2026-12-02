@@ -56,9 +56,9 @@ async function settleControlledWeek(){
 async function runFastScenarios(){
   await scenario('scene phases advance without rebuilding the sprite on every clock tick',async()=>{
     await startControlled({life:null});
-    await evaluate('window.__cinemaFrame=document.querySelector(".weekly-cinema-frame");window.__cinemaSprite=document.querySelector(".weekly-cinema-frame .sprite-strip")');
+    await evaluate('window.__cinemaFrame=document.querySelector(".weekly-cinema-frame");window.__cinemaSprite=document.querySelector(".weekly-cinema-frame .gym-vignette-sprite")');
     await advance(1000);
-    await check(evaluate('__cinemaFrame===document.querySelector(".weekly-cinema-frame")&&__cinemaSprite===document.querySelector(".weekly-cinema-frame .sprite-strip")'),'Clock ticks retain the existing frame and sprite instead of restarting animation');
+    await check(evaluate('!!__cinemaSprite&&__cinemaFrame===document.querySelector(".weekly-cinema-frame")&&__cinemaSprite===document.querySelector(".weekly-cinema-frame .gym-vignette-sprite")'),'Clock ticks retain the existing frame and fixed-scene sprite instead of restarting animation');
     await equal('document.querySelector("#weekly-cinematic-scene").dataset.phase','meal','The week begins with the eating scene');
     await equal('FitnessMusic.status().scene','food','Eating playback selects the food soundtrack');
     await shot('meal-scene');

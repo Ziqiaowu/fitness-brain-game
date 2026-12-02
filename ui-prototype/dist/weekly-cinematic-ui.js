@@ -9,23 +9,20 @@ function weeklyCinematicModel(run){
   const elapsed=Math.max(0,Math.min(duration,Number.isFinite(cinema.elapsedMs)?cinema.elapsedMs:0));
   const phase=['meal','activity','recovery'].includes(cinema.phase)?cinema.phase:'meal';
   const day=Number.isSafeInteger(cinema.stageDay)&&cinema.stageDay>0?cinema.stageDay:state.day;
-  const exercise=phase==='activity'&&EXERCISES.find(row=>row.id===run?.currentExercise),event=cinema.pendingEvent;
+  const event=cinema.pendingEvent,restDay=state.week?.[(day-1)%7]!=='train';
   const weather=typeof campaignSceneWeather==='function'?campaignSceneWeather():'sunny';
-  const options=phase==='meal'?{kind:'kitchen',asset:'kitchen',sprite:'meal',mode:'meal',title:'备餐与用餐',caption:'把这一餐，好好吃完。'}:
-    phase==='recovery'?{kind:'garden',asset:'recovery',sprite:'rest',mode:'rest',title:'恢复与休息',caption:'今天的努力，交给休息慢慢消化。'}:
-    exercise?{kind:'gym',asset:'gym',sprite:exercise.id,mode:'preview',title:exercise.nameZh,caption:'按计划完成每一组，给进步一点时间。'}:
-    event?.kind==='training'?{kind:'gym',asset:'gym',sprite:'idle',mode:'idle',title:'训练前准备',caption:'先热身，等这一组的节奏到来。'}:
-    {kind:'garden',asset:'recovery',sprite:'walk',mode:'walk',title:'散步与恢复',caption:'走慢一点，也是在执行计划。'};
+  const options={kind:'gym',asset:'gym',title:phase==='meal'?'备餐间隙':phase==='recovery'?'训练后的空闲':restDay?'馆内慢慢走':'健身房的一角',
+    caption:phase==='meal'?'吃饭按计划安排，馆里的一天慢慢开始。':phase==='recovery'?'给恢复留一点时间，步子也可以慢下来。':restDay?'今天不追加训练，在馆内从容走走。':'走到器械旁，练一会，再换一个角落。'};
   const seconds=Number.isFinite(event?.expiresMs)?Math.max(0,Math.ceil((event.expiresMs-elapsed)/1000)):0;
   const available=event?.status==='available'&&seconds>0,opened=event?.status==='opened'||run?.status==='event';
   const status=opened?'事件选择中 · 计时暂停':run?.status==='learning'?'首次学习中 · 计时暂停':run?.status==='paused'?'已暂停 · 进度已保留':run?.status==='complete'?'本周过场已完成':run?.status==='running'?'正在播放 · 日常按计划进行':'准备好后，开始这一周';
   const playing=run?.status==='running'&&!opened;
-  return {...options,phase,day,weather,duration,elapsed,remaining:duration-elapsed,progress:elapsed/duration*100,event,seconds,available,opened,status,playing,
-    key:[phase,options.sprite,weather,day].join(':'),titleText:`第 ${day} 天 · ${options.title}`};
+  return {...options,phase,day,weather,duration,elapsed,elapsedMs:elapsed,restDay,motion:typeof sceneMotionEnabled==='function'?sceneMotionEnabled():true,remaining:duration-elapsed,progress:elapsed/duration*100,event,seconds,available,opened,status,playing,
+    key:'gym-vignette',titleText:`第 ${day} 天 · ${options.title}`};
 }
 function weeklyCinematicFrame(view){
-  const source=ASSETS[view.asset],actor=ACTOR.markup({exerciseId:view.sprite,mode:view.playing?view.mode:'training',label:view.title+'像素过场'});
-  return `${source?`<img class="weekly-cinema-backdrop" src="${escapeHTML(source)}" alt="" draggable="false" decoding="async">`:''}<div class="scene-tone" aria-hidden="true"></div><div class="scene-floor" aria-hidden="true"></div>${SCENES.ambient({kind:view.kind,weather:view.weather})}<div class="weekly-cinema-actor ${view.sprite==='walk'?'weekly-cinema-walking':view.sprite==='idle'?'weekly-cinema-preparing':''}">${actor}</div>`;
+  if(window.GymVignette)return window.GymVignette.markup({...view,background:ASSETS.gym});
+  return `<div class="gym-vignette"><img class="gym-vignette-background" src="${escapeHTML(ASSETS.gym)}" alt="健身房整景"></div>`;
 }
 function weeklyCinematicScene(run){
   const view=weeklyCinematicModel(run);
@@ -49,12 +46,11 @@ function weeklyCinematicUpdate(run){
   const attr=(el,name,value)=>{if(el&&el.getAttribute(name)!==value)el.setAttribute(name,value);};
   if(scene){
     const frame=scene.querySelector('.weekly-cinema-frame');
-    // Only a scene/actor change may rebuild these image layers. Clock ticks do not.
-    if(frame&&frame.dataset.weeklySceneKey!==view.key){frame.innerHTML=weeklyCinematicFrame(view);frame.dataset.weeklySceneKey=view.key;ACTOR.sync(frame);}
+    // The room and atlas stay mounted across phases, days and workout changes.
+    if(frame&&frame.dataset.weeklySceneKey!==view.key){frame.innerHTML=weeklyCinematicFrame(view);frame.dataset.weeklySceneKey=view.key;}
     attr(scene,'data-phase',view.phase);attr(scene,'data-scene-kind',view.kind);attr(scene,'data-weather',view.weather);attr(scene,'data-playing',String(view.playing));
     text(scene,'[data-weekly-scene-title]',view.titleText);text(scene,'[data-weekly-scene-caption]',view.caption);text(scene,'[data-weekly-scene-state]',view.playing?'正在进行':view.status);
-    const actor=frame?.querySelector('.sprite-actor'),mode=view.playing?view.mode:'training';
-    if(actor&&actor.dataset.actorMode!==mode){actor.dataset.actorMode=mode;ACTOR.setProgress(actor,view.playing?null:0);}
+    if(frame)window.GymVignette?.update(frame,{...view,background:ASSETS.gym});
     const badge=scene.querySelector('[data-weekly-event-badge]'),preview=scene.querySelector('[data-weekly-event-preview]');
     if(badge){badge.hidden=!view.available;badge.disabled=!view.playing;attr(badge,'aria-label',view.available?`${view.playing?'查看随机事件':'继续播放后查看事件'}：${view.event.title}`:'查看随机事件');text(badge,'span',view.playing?'点我看看':'继续后看');}
     if(preview)preview.hidden=!view.available;

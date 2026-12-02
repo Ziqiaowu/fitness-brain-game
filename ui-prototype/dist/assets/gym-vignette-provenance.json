@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-02",
+  "generator": "OpenAI built-in image_gen",
+  "kind": "Dedicated ambient gym character atlas",
+  "asset": "gym-vignette-atlas.webp",
+  "referenceImages": [
+    "sprites/walk.webp",
+    "gym-interior-v2.webp"
+  ],
+  "layout": {
+    "columns": 4,
+    "rows": 4,
+    "width": 1280,
+    "height": 1280,
+    "rowsDescription": [
+      "Walk facing right",
+      "Walk away toward back-right",
+      "Seated machine ambient movement",
+      "Casual dumbbell ambient movement"
+    ]
+  },
+  "preparation": "Generated transparent PNG normalized to a 1280×1280 grid with nearest-neighbor sampling and encoded as lossless WebP. No exercise tutorial frames reused. Original generated PNG retained locally.",
+  "prompt": "Create a production-ready transparent pixel-art SPRITE ATLAS, exactly four columns by four rows, a square image, 16 equal square cells, no borders or text. This is a NEW tiny ambient NPC sprite asset for a cozy gym management game, not exercise tutorial art. Reference image 1 supplies the SAME boy identity: dark tousled hair, teal T-shirt, dark shorts, white sneakers, chibi pixel game style. Reference 2 is ONLY perspective/color context, do NOT include the room or any background. Genuine transparent background throughout. Every cell contains one complete boy, same consistent scale, crisp pixel shapes, no glow or ground shadow, generous transparent cell margins. Character in each standing cell occupies central 55% width and about 75% height, feet at same baseline 88% of cell; equal grid alignment is critical. ROW 1: four chronological frames of boy WALKING toward screen RIGHT, three-quarter right-facing view, arms and alternating legs subtly moving; simple four-frame loop. ROW 2: four chronological frames walking away toward BACK-RIGHT, three-quarter rear view, same outfit, alternating legs; four-frame loop. ROW 3: four chronological frames of boy SEATED facing BACK-RIGHT on an invisible existing gym machine seat, head and back away from viewer, feet down-right, arms rise then bend toward shoulders as if using nearby cable handles; NO seat, NO machine, NO bar, NO background, just boy; short casual ambient loop not detailed coaching movement. Same head size as walking rows, sitting makes figure shorter, hip anchored around cell y=65%, feet near y=88%. ROW 4: four chronological frames of boy standing three-quarter toward front-LEFT holding two tiny dark dumbbells, gently raises and lowers them in a casual abbreviated ambient idle animation; full body and both dumbbells visible, feet baseline same. All rows are the same recognizable boy rendered as chunky low-resolution sprites, consistent lighting from top-left, solid dark outlines, limited teal/warm skin/charcoal palette. Do not draw equipment in any cell except the two tiny dumbbells in row 4. Do not duplicate a multi-pose strip inside a cell. Exactly sixteen figures in four by four grid. No captions, no labels, no numbers, no grid lines, no checkerboard painted into alpha.",
+  "runtime": "Small scenery actor follows a fixed route in the existing gym. The acting is decorative and does not grant exercise rewards."
+}

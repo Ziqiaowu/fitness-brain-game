@@ -64,6 +64,7 @@ jobs:
           node --check ui-prototype/dist/weekly-runtime.js
           node --check ui-prototype/dist/weekly-cinematic.js
           node --check ui-prototype/dist/weekly-cinematic-ui.js
+          node --check ui-prototype/dist/gym-vignette.js
           node --check ui-prototype/dist/pr.js
           node --check ui-prototype/dist/pr-ui.js
           node --check ui-prototype/dist/data/actor-sprites.js
@@ -87,6 +88,9 @@ jobs:
           test -s ui-prototype/dist/feedback.css
           test -s ui-prototype/dist/cycle.css
           test -s ui-prototype/dist/weekly.css
+          test -s ui-prototype/dist/gym-vignette.css
+          test -s ui-prototype/dist/assets/gym-vignette-atlas.webp
+          test -s ui-prototype/dist/assets/gym-vignette-provenance.json
           test -s ui-prototype/dist/growth-sources.html
           test -s ui-prototype/dist/chapter-design.html
           test -s ui-prototype/dist/assets/gym-interior-v2.webp

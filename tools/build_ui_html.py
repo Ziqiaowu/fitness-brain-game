@@ -8,7 +8,7 @@ import subprocess
 root = Path(__file__).resolve().parents[1]
 dist = root / 'ui-prototype' / 'dist'
 html = (dist / 'index.html').read_text(encoding='utf-8')
-asset_files = [('gym', 'gym-interior-v2.webp'), ('athlete', 'athlete.png'), ('recovery', 'recovery-garden.webp'), ('kitchen', 'meal-kitchen.webp')]
+asset_files = [('gym', 'gym-interior-v2.webp'), ('athlete', 'athlete.png'), ('recovery', 'recovery-garden.webp'), ('kitchen', 'meal-kitchen.webp'), ('gymVignette', 'gym-vignette-atlas.webp')]
 assets = {name: 'data:image/' + ('webp' if filename.endswith('.webp') else 'png') + ';base64,' + base64.b64encode((dist / 'assets' / filename).read_bytes()).decode('ascii') for name, filename in asset_files}
 html = re.sub(r'<link rel="stylesheet" href="([^" :]+)">', lambda match: '<style>\n' + (dist / match[1].split('?', 1)[0]).read_text(encoding='utf-8') + '\n</style>', html)
 # Read the same manifest the browser executes. Historical strips remain in the

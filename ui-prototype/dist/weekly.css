@@ -47,3 +47,13 @@ html[data-motion="off"] .weekly-cinema-frame,html[data-motion="off"] .weekly-cin
 html[data-page-hidden="true"] .weekly-cinema-frame,html[data-page-hidden="true"] .weekly-cinema-walking,html[data-page-hidden="true"] .weekly-event-badge{animation-play-state:paused!important}
 @media(prefers-reduced-motion:reduce){.weekly-cinema-frame,.weekly-cinema-walking,.weekly-event-badge{animation:none!important}}
 @media(max-width:350px){.weekly-cinematic-scene{height:298px}.weekly-cinema-heading{left:14px;right:14px}.weekly-cinema-heading>strong{font-size:18px}.weekly-event-badge{right:14px;top:80px}.weekly-event-preview{left:14px;right:94px;top:83px}.weekly-cinema-actor{bottom:55px}.weekly-cinematic-panel{padding:14px}.weekly-cinematic-panel h2{font-size:18px}.weekly-cinema-clock strong{font-size:28px}.weekly-cinema-caption{left:14px;right:14px}.weekly-cinema-caption>span{font-size:12px}}
+
+/* Keep the entire gym visible. Text and event choices sit outside its image. */
+.weekly-cinematic-scene{height:auto;display:flex;flex-direction:column;background:#183332}
+.weekly-cinematic-scene .weekly-cinema-heading{position:relative;order:0;top:auto;left:auto;right:auto;min-height:82px;padding:14px 94px 12px 18px;background:#173332;text-shadow:none}
+.weekly-cinematic-scene .weekly-cinema-heading>strong{font-size:18px;line-height:1.45}
+.weekly-cinematic-scene .weekly-cinema-frame{position:relative;order:1;inset:auto;width:100%;aspect-ratio:16/9;animation:none}
+.weekly-cinematic-scene .weekly-cinema-caption{position:relative;order:2;inset:auto;margin:12px 18px 14px;min-height:37px}
+.weekly-cinematic-scene .weekly-event-badge{top:8px;right:18px;min-height:64px}
+.weekly-cinematic-scene .weekly-event-preview{position:relative;order:3;inset:auto;margin:0 18px 14px;box-shadow:none}
+@media(max-width:350px){.weekly-cinematic-scene{height:auto}.weekly-cinematic-scene .weekly-cinema-heading{padding-left:14px;min-height:78px}.weekly-cinematic-scene .weekly-cinema-heading>strong{font-size:17px}.weekly-cinematic-scene .weekly-cinema-caption{margin-left:14px;margin-right:14px}.weekly-cinematic-scene .weekly-event-badge{right:14px}.weekly-cinematic-scene .weekly-event-preview{margin-left:14px;margin-right:14px}}

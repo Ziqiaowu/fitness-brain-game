@@ -1,0 +1,10 @@
+/* A whole 1200×675 room, with one dedicated 4×4 raster atlas at room scale. */
+.gym-vignette{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;isolation:isolate;background:#203b36;contain:paint}
+.gym-vignette-background{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;object-fit:contain;object-position:center;pointer-events:none;user-select:none}
+.gym-vignette-person{position:absolute;z-index:2;width:clamp(46px,var(--gym-size,14%),68px);aspect-ratio:1;pointer-events:none;visibility:hidden}
+.gym-vignette[data-atlas-state="ready"] .gym-vignette-person{visibility:visible}
+.gym-vignette-sprite{position:absolute;display:block;width:100%;height:100%;left:calc(-1 * var(--gym-anchor-x,50%));top:calc(-1 * var(--gym-anchor-y,90%));transform:scaleX(var(--gym-direction,1));transform-origin:var(--gym-anchor-x,50%) var(--gym-anchor-y,90%);background-size:400% 400%;background-position:var(--gym-frame-x,0%) var(--gym-frame-y,0%);background-repeat:no-repeat;image-rendering:pixelated;filter:drop-shadow(0 1px 0 #27332577)}
+.gym-vignette-shadow{position:absolute;left:-18%;top:-2%;display:block;width:36%;height:7%;background:#15241e66;border-radius:50%;filter:blur(.6px)}
+.gym-vignette-loading{position:absolute;left:12px;bottom:9px;right:12px;padding:5px 8px;color:#e5d7ba;background:#183b36d9;border-left:2px solid #ebca7f;font-size:11px;line-height:1.5}
+.gym-vignette[data-atlas-state="ready"] .gym-vignette-loading{display:none}
+.gym-vignette-source[hidden]{display:none!important}
