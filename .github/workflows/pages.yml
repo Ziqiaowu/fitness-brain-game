@@ -17,6 +17,7 @@ on:
       - 'ui-prototype/tools/test-music.mjs'
       - 'ui-prototype/tools/test-world.mjs'
       - 'ui-prototype/tools/test-weekly-plan.mjs'
+      - 'ui-prototype/tools/test-weekly-cinematic.mjs'
       - 'ui-prototype/tools/test-pr.mjs'
       - 'ui-prototype/tools/test-pr-ui.mjs'
       - '.github/workflows/pages.yml'
@@ -61,6 +62,8 @@ jobs:
           node --check ui-prototype/dist/weekly-plan.js
           node --check ui-prototype/dist/weekly-plan-ui.js
           node --check ui-prototype/dist/weekly-runtime.js
+          node --check ui-prototype/dist/weekly-cinematic.js
+          node --check ui-prototype/dist/weekly-cinematic-ui.js
           node --check ui-prototype/dist/pr.js
           node --check ui-prototype/dist/pr-ui.js
           node --check ui-prototype/dist/data/actor-sprites.js

@@ -51,6 +51,7 @@ const autoReady = () => !state.campaign?.ended;
 function save() { try { localStorage.setItem(STORAGE, JSON.stringify(state)); } catch { toast('浏览器暂时不能保存，当前预览仍可继续'); } }
 function toast(message) { clearTimeout(toastTimer); $('#toast').textContent = message; $('#toast').classList.add('visible'); toastTimer = setTimeout(() => $('#toast').classList.remove('visible'), 3200); }
 function render(keepScroll = false) {
+  if(tab!=='home'&&state.weekly?.run?.status==='running')weeklyPause('离开过场后已暂停，回到健身房可以继续。');
   initializeEventState();
   initializeCampaign();
   initializeWeeklyState();
@@ -63,6 +64,7 @@ function render(keepScroll = false) {
   $('#view').innerHTML = ({ home: homeView, plan: planView, food: foodView, growth: growthView })[tab]();
   $('#view').scrollTop = keepScroll ? scroll : 0;
   refreshSceneAnimations();
+  if(state.weekly?.run)weeklyCinematicUpdate(state.weekly.run);
   syncSceneMusic();
   if(focusAttr) $('#view').querySelector(`[${focusAttr.name}="${CSS.escape(focusAttr.value)}"]`)?.focus({preventScroll:true});
 }
@@ -87,6 +89,7 @@ function growthView() {
   <div class="section-heading"><div><h2>你的健身故事</h2><p>结局图鉴 · ${state.endings.length} / 8</p></div><button class="text-button" data-action="endings">全部</button></div><div class="ending-grid"><button class="ending-card ${state.endings.includes('habit')?'unlocked':''}" data-action="ending-habit"><span class="ending-symbol">恒</span><span>习惯成自然</span></button><button class="ending-card ${state.pr?'unlocked':''}" data-action="pr"><span class="ending-symbol">PR</span><span>突破自己</span></button><button class="ending-card ${state.endings.includes('powder')?'unlocked':''}" data-action="ending-powder"><span class="ending-symbol">粉</span><span>增肌粉乌龙</span></button><button class="ending-card hidden-ending" data-action="hidden-ending"><span class="ending-symbol">?</span><span>集齐 8 个结局，揭开最后一个秘密</span></button></div></div>`;
 }
 function openSheet(title, content, musicScene=null) {
+  if(state.weekly?.run?.status==='running')weeklyPause('查看其他内容时已暂停，返回后可以继续过场。');
   clearTimeout(toastTimer); $('#toast').classList.remove('visible');
   if ($('#overlay').hidden) lastFocus = document.activeElement;
   $('#overlay').innerHTML = `<section class="sheet" role="dialog" aria-modal="true" aria-label="${escapeHTML(title)}" tabindex="-1"><div class="sheet-handle"></div><div class="sheet-head"><h2>${title}</h2><button class="icon-button" data-action="close" aria-label="关闭">${closeIcon}</button></div><div class="sheet-body">${content}</div></section>`;
@@ -98,6 +101,8 @@ function openSheet(title, content, musicScene=null) {
   syncSceneMusic();
 }
 function closeOverlay() {
+  if(document.querySelector('[data-weekly-event-sheet]')&&weeklyDismissEvent())return;
+  const pausedLearning=training&&!training.pr&&state.weekly?.run?.status==='learning';
   if(training&&!training.pr&&state.weekly?.run?.status==='learning'){state.weekly.run.status='paused';state.weekly.run.reason='首次学习已暂停，继续本周可重新练习。';save();}
   pickerState=null;
   FEEDBACK.stop();
@@ -107,6 +112,7 @@ function closeOverlay() {
   refreshSceneAnimations();
   syncSceneMusic();
   if (lastFocus?.isConnected) lastFocus.focus(); else $('.bottom-nav .active').focus();
+  if(pausedLearning)render(true);
 }
 function budgetSheet() { const weeklyFood=window.FitnessWeeklyPlan.summarize(state.weekly.dietPlan,weeklyPlanCatalog()).foodCost;openSheet('把预算留给长期', `<p>当前可用 <strong class="gold">¥${fmt(state.money)}</strong>。以下为已选方案的预算预估。</p><div class="list-row"><span>每周固定收入</span><strong class="mint">+ ¥700</strong></div><div class="list-row"><span>完整七天餐费预算</span><strong>¥${weeklyFood}</strong></div><div class="list-row"><span>${state.gym?'楼下':'社区'}健身房 · 每 28 天</span><strong>¥${state.gym?400:200}</strong></div><p class="hint-block">饮食在结束当天时扣款；补剂在购买时扣款。当前会籍覆盖至第 ${state.campaign.paidThrough} 天；到期按所选方案续费，预留基础餐费后才扣款。餐食加份与会费都会计入实际支出。</p><button class="primary" data-action="close">心里有数了</button>`); }
 function habitSheet() { openSheet('让计划接班', `<p>习惯稳定度 <strong class="gold">${state.habit} / 100</strong>，记录你长期执行训练和恢复的节奏。</p><div class="list-row"><div><strong>每个动作，只在首次学习时手操</strong><p>动作完成一次后，以后自动训练；更换新动作才需要再学习。</p></div></div><div class="list-row"><div><strong>饮食与训练按周安排</strong><p>一键执行，日常事件按策略自动处理，周末集中看体重、体脂率和骨骼肌量变化。</p></div></div><div class="list-row"><div><strong>PR 永远由你亲手挑战</strong><p>肌肉量、当前状态与所选重量共同改变节奏快慢和判定窗口。</p></div></div><p class="hint">习惯值与熟练度仍会积累，但不再限制自动执行的解锁。</p><button class="primary" data-action="weekly-edit">安排这一周</button>`); }
@@ -353,6 +359,7 @@ async function action(name) {
     case 'auto-week': await weeklyStart();break;
     case 'run-auto': case 'weekly-start': await weeklyStart();break;
     case 'weekly-pause': weeklyPause();break;
+    case 'weekly-event-open': weeklyEventOpen();break;
     case 'weekly-edit': weeklyEditRemaining();break;
     case 'weekly-report': weeklyReportSheet();break;
     case 'ending-habit': campaignEndingSheet('habit');break;
